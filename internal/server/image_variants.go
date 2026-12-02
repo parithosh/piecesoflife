@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -357,7 +358,11 @@ func (s *Server) runVariantWorker() {
 			}
 			time.Sleep(wait)
 		}
+		// Share the upload decode slots so copies never add a decode on
+		// top of the uploads in flight.
+		release, _ := acquirePhotoDecode(context.Background())
 		err := s.writeVariants(path)
+		release()
 		failed := err != nil && !errors.Is(err, errNoVariants)
 		if failed {
 			s.logger.Warn("Failed to make photo copies — serving the original",
