@@ -500,4 +500,23 @@ func TestSecurityURLValidationAndLoginIPRateLimit(t *testing.T) {
 	reqOther.AddCookie(csrfCookie)
 	reqOther.Header.Set("X-CSRF-Token", csrfToken)
 	assert.Equal(t, http.StatusOK, env.do(t, reqOther).Code)
+
+	login := func(remoteAddr, xff string) int {
+		req := newJSONRequest(http.MethodPost, "/api/auth/login", `{"email":"proxied@example.com"}`)
+		req.RemoteAddr = remoteAddr
+		if xff != "" {
+			req.Header.Set("X-Forwarded-For", xff)
+		}
+		req.AddCookie(csrfCookie)
+		req.Header.Set("X-CSRF-Token", csrfToken)
+		return env.do(t, req).Code
+	}
+
+	// A public peer can't escape its bucket by claiming another address.
+	assert.Equal(t, http.StatusTooManyRequests, login("203.0.113.10:54321", "198.51.100.7"))
+	// Behind a local proxy, the visitor the proxy appended is rate-limited,
+	// whatever the client prepended to the header itself.
+	assert.Equal(t, http.StatusTooManyRequests, login("172.18.0.2:40000", "198.51.100.7, 203.0.113.10"))
+	// ...and other visitors through the same proxy are unaffected.
+	assert.Equal(t, http.StatusOK, login("172.18.0.2:40000", "203.0.113.10, 198.51.100.50"))
 }

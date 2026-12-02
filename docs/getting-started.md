@@ -44,7 +44,12 @@ or `SESSION_SECRET` are missing — that's intentional. Check it's alive:
 curl -fsS localhost:8080/health
 ```
 
-Point your reverse proxy at the app port, and open your `BASE_URL`.
+Point your reverse proxy at the app port, and open your `BASE_URL`. The
+proxy should set `X-Forwarded-For` (Caddy, Traefik, and Cloudflare Tunnel
+do by default; in nginx add
+`proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`) so login
+rate limits apply per visitor rather than to everyone at once. The header
+is only trusted from proxies on a private or loopback address.
 
 ### Configuration reference
 

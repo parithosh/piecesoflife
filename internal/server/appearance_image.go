@@ -53,12 +53,35 @@ func tooManyPixels(w, h int) bool {
 	return w <= 0 || h <= 0 || int64(w)*int64(h) > maxBrandingPixels
 }
 
+// photoDecodeSlots bounds how many uploads decode at once. A single image
+// under the pixel cap can still need hundreds of MB once decoded (16-bit
+// PNG, rotated JPEG copies), from a file of a few KB — without a bound a
+// handful of parallel uploads could exhaust a small server's memory.
+var photoDecodeSlots = make(chan struct{}, 2)
+
+// acquirePhotoDecode waits for a decode slot; the caller must call the
+// returned release. Fails when ctx ends first (request deadline or abort).
+func acquirePhotoDecode(ctx context.Context) (release func(), err error) {
+	select {
+	case photoDecodeSlots <- struct{}{}:
+		return func() { <-photoDecodeSlots }, nil
+	case <-ctx.Done():
+		return nil, fmt.Errorf("waiting to process photo: %w", ctx.Err())
+	}
+}
+
 // storeBrandingImage decodes an uploaded JPEG/PNG/WebP/HEIC, bakes in its
 // EXIF orientation, downsizes it so the long edge is at most maxEdge, and
 // writes it to dst as a fresh JPEG. Re-encoding from pixels drops every
 // byte of metadata — camera EXIF, GPS location, embedded thumbnails — which
 // matters because a circle photo is shown to every member.
 func (s *Server) storeBrandingImage(ctx context.Context, src uploadedImage, maxEdge int, dst string) error {
+	release, err := acquirePhotoDecode(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+
 	sniff := make([]byte, 512)
 	n, err := src.ReadAt(sniff, 0)
 	if err != nil && !errors.Is(err, io.EOF) {
@@ -122,6 +145,12 @@ func (s *Server) storeBrandingImage(ctx context.Context, src uploadedImage, maxE
 func (s *Server) storeUploadedPhoto(
 	ctx context.Context, src uploadedImage, dstStem string,
 ) (string, string, error) {
+	release, err := acquirePhotoDecode(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	defer release()
+
 	sniff := make([]byte, 512)
 	n, err := src.ReadAt(sniff, 0)
 	if err != nil && !errors.Is(err, io.EOF) {

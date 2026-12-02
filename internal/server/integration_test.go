@@ -399,6 +399,20 @@ func TestMementoAccessControl(t *testing.T) {
 			}
 		})
 	}
+
+	// Archiving the circle closes its share links to members and the public.
+	env.setPublicMementos(t, true)
+	issue, err := env.store.GetIssueByID(ctx, issueID)
+	require.NoError(t, err)
+	require.NoError(t, env.store.SetGroupActive(ctx, issue.GroupID, false))
+
+	for _, authed := range []bool{false, true} {
+		req := httptest.NewRequest(http.MethodGet, "/m/"+respRow.ShareToken, nil)
+		if authed {
+			req.AddCookie(session)
+		}
+		assert.Equal(t, http.StatusNotFound, env.do(t, req).Code, "authed=%v", authed)
+	}
 }
 
 // TestCoveredPhotoLifecycle verifies the consumer-visible contract across

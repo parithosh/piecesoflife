@@ -1128,6 +1128,12 @@ func (s *Server) mementoAccess(
 	ctx context.Context, viewer *store.User, groupID int64,
 	settings *store.Settings,
 ) (isMember, publicAllowed bool) {
+	// An archived Loop is closed to everyone, as its pages and uploads are —
+	// share links handed out earlier must stop working too.
+	if group, err := s.store.GetGroup(ctx, groupID); err != nil || !group.IsActive {
+		return false, false
+	}
+
 	if viewer != nil {
 		if viewer.IsInstanceAdmin {
 			isMember = true

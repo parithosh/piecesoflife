@@ -80,14 +80,49 @@ func pruneTimes(times []time.Time, cutoff time.Time) []time.Time {
 	return times[:n]
 }
 
-// clientIP extracts the network peer host from RemoteAddr. It intentionally
-// does not trust unvalidated X-Forwarded-For headers from arbitrary clients.
+// clientIP returns the address to rate-limit a request by. Behind a reverse
+// proxy every request arrives from the proxy, so keying on the peer alone
+// would put all visitors in one bucket and let anyone exhaust it. When the
+// peer is loopback or private (a proxy on the same host or network),
+// X-Forwarded-For is consulted from the right — entries a proxy appended —
+// skipping further private hops, so the first public address is the
+// visitor. A public peer is the visitor itself and its header is ignored,
+// since anyone could forge it.
 func clientIP(r *http.Request) string {
-	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
-	if err == nil && host != "" {
-		return host
+	peer := strings.TrimSpace(r.RemoteAddr)
+	if host, _, err := net.SplitHostPort(peer); err == nil && host != "" {
+		peer = host
 	}
-	return strings.TrimSpace(r.RemoteAddr)
+
+	if !isInternalIP(peer) {
+		return peer
+	}
+
+	hops := strings.Split(strings.Join(r.Header.Values("X-Forwarded-For"), ","), ",")
+	for i := len(hops) - 1; i >= 0; i-- {
+		hop := strings.TrimSpace(hops[i])
+		if net.ParseIP(hop) == nil {
+			// Unparseable hop: we can't tell who sent it, so stop at the
+			// last address a proxy we trust vouched for.
+			break
+		}
+		if !isInternalIP(hop) {
+			return hop
+		}
+		peer = hop
+	}
+
+	return peer
+}
+
+// cgnatRange (100.64.0.0/10) isn't publicly routable either; Tailscale and
+// carrier-grade NAT proxies forward from it.
+var cgnatRange = &net.IPNet{IP: net.IPv4(100, 64, 0, 0), Mask: net.CIDRMask(10, 32)}
+
+func isInternalIP(s string) bool {
+	ip := net.ParseIP(s)
+	return ip != nil && (ip.IsLoopback() || ip.IsPrivate() ||
+		ip.IsLinkLocalUnicast() || cgnatRange.Contains(ip))
 }
 
 // magicLinkOutcome classifies a magic-link request so the JSON API and the
