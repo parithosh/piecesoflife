@@ -95,14 +95,17 @@ func (s *Server) issueEventSpecs(
 	now := time.Now()
 	events := make([]store.SchedulerEventSpec, 0, 4)
 	remindersQueued := 0
+	// Days count back on the circle's calendar, so a DST change in between
+	// can't move a reminder to another local day.
+	localDeadline := deadline.In(loc)
 
 	for _, ev := range []struct {
 		eventType   string
 		scheduledAt time.Time
 	}{
-		{"reminder_1", atLocalHour(deadline.AddDate(0, 0, -3), reminderLocalHour, loc)},
-		{"reminder_2", atLocalHour(deadline.AddDate(0, 0, -1), reminderLocalHour, loc)},
-		{"admin_summary", atLocalHour(deadline.AddDate(0, 0, -1), reminderLocalHour, loc)},
+		{"reminder_1", atLocalHour(localDeadline.AddDate(0, 0, -3), reminderLocalHour, loc)},
+		{"reminder_2", atLocalHour(localDeadline.AddDate(0, 0, -1), reminderLocalHour, loc)},
+		{"admin_summary", atLocalHour(localDeadline.AddDate(0, 0, -1), reminderLocalHour, loc)},
 		{"auto_close", deadline},
 	} {
 		if ev.eventType != "auto_close" && ev.scheduledAt.Before(now.Add(minReminderLead)) {
@@ -981,9 +984,11 @@ func (s *Server) ReconcileAutoCreate(ctx context.Context) error {
 // one that opened at lastOpensAt: the frequency slot pinned to the friendly
 // local morning hour, pushed a day when it lands under 12 hours away.
 // Shared by publish-time queueing and the dashboard's schedule suggestion
-// so the two can never drift apart.
+// so the two can never drift apart. The month arithmetic runs in loc: in
+// UTC, a round opening on the local 31st can sit on the 30th, and clamping
+// that to the next month skips the month (Auckland Jan 31 → Mar 1).
 func cadenceNextOpen(lastOpensAt time.Time, frequency string, loc *time.Location) time.Time {
-	next := nextIssueOpenTime(lastOpensAt, frequency, time.Now().UTC())
+	next := nextIssueOpenTime(lastOpensAt.In(loc), frequency, time.Now().UTC())
 	next = atLocalHour(next, nextOpenLocalHour, loc)
 
 	if next.Before(time.Now().Add(12 * time.Hour)) {

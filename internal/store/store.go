@@ -65,8 +65,14 @@ func New(ctx context.Context, dbPath string, logger *slog.Logger) (*Store, error
 	// cover, and the driver parks in an unbounded unlock_notify wait while
 	// pinning its pool connection (2026-08-10 scheduler wedge). WAL already
 	// gives concurrent readers + one writer without a shared cache.
-	writeDSN := fmt.Sprintf("file:%s?_txlock=immediate", dbPath)
-	readDSN := fmt.Sprintf("file:%s", dbPath)
+	//
+	// _timezone=UTC makes the driver convert every time.Time to UTC before
+	// writing it. Without it a time in a circle's zone is stored with its
+	// local wall clock ("09:00:00 -0800 PST"), so SQL comparisons against
+	// CURRENT_TIMESTAMP are off by the offset, and zones with a numeric
+	// abbreviation ("+0545") are written in a form the driver can't read back.
+	writeDSN := fmt.Sprintf("file:%s?_txlock=immediate&_timezone=UTC", dbPath)
+	readDSN := fmt.Sprintf("file:%s?_timezone=UTC", dbPath)
 
 	writeDB, err := sql.Open("sqlite", writeDSN)
 	if err != nil {
