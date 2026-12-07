@@ -86,9 +86,7 @@ func (s *Store) GetIssueByDumpItemID(
 	ctx context.Context, dumpItemID int64,
 ) (*Issue, error) {
 	iss, err := scanIssue(s.read.QueryRowContext(ctx,
-		`SELECT i.id, i.group_id, i.title, i.month, i.year, i.status,
-		        i.opens_at, i.deadline, i.published_at, i.created_at,
-		        i.questions_curated_at
+		`SELECT `+issueColumns+`
 		 FROM issues i
 		 JOIN dump_items d ON d.issue_id = i.id
 		 WHERE d.id = ?`, dumpItemID,

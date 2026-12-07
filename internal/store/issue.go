@@ -9,9 +9,11 @@ import (
 )
 
 // issueColumns is the canonical issues SELECT list; its order must match the
-// Scan order in scanIssue.
-const issueColumns = `id, group_id, title, month, year, status, opens_at, deadline,
-	published_at, created_at, questions_curated_at`
+// Scan order in scanIssue. Queries alias issues as i. The last column is the
+// circle's time zone, which scanIssue uses to present the issue's times.
+const issueColumns = `i.id, i.group_id, i.title, i.month, i.year, i.status,
+	i.opens_at, i.deadline, i.published_at, i.created_at, i.questions_curated_at,
+	(SELECT st.timezone FROM settings st WHERE st.group_id = i.group_id)`
 
 // Issue represents a newsletter issue.
 type Issue struct {
@@ -31,13 +33,31 @@ type Issue struct {
 // scanIssue reads one issues row selected with issueColumns. Works for both
 // sql.Row and sql.Rows; the scan error is returned unwrapped so callers can
 // check sql.ErrNoRows.
+//
+// Times are stored in UTC; scanIssue returns the open, deadline and publish
+// times in the circle's zone, so pages and emails that format them show the
+// circle's calendar day and month.
 func scanIssue(row interface{ Scan(dest ...any) error }) (*Issue, error) {
-	var iss Issue
+	var (
+		iss Issue
+		tz  sql.NullString
+	)
 
 	err := row.Scan(&iss.ID, &iss.GroupID, &iss.Title, &iss.Month, &iss.Year, &iss.Status,
-		&iss.OpensAt, &iss.Deadline, &iss.PublishedAt, &iss.CreatedAt, &iss.QuestionsCuratedAt)
+		&iss.OpensAt, &iss.Deadline, &iss.PublishedAt, &iss.CreatedAt, &iss.QuestionsCuratedAt,
+		&tz)
 	if err != nil {
 		return nil, err
+	}
+
+	if loc, err := time.LoadLocation(tz.String); err == nil {
+		iss.OpensAt = iss.OpensAt.In(loc)
+		iss.Deadline = iss.Deadline.In(loc)
+
+		if iss.PublishedAt != nil {
+			published := iss.PublishedAt.In(loc)
+			iss.PublishedAt = &published
+		}
 	}
 
 	return &iss, nil
@@ -74,7 +94,7 @@ func (s *Store) CreateIssue(
 // GetIssueByID returns an issue by its database ID.
 func (s *Store) GetIssueByID(ctx context.Context, id int64) (*Issue, error) {
 	iss, err := scanIssue(s.read.QueryRowContext(ctx,
-		`SELECT `+issueColumns+` FROM issues WHERE id = ?`, id,
+		`SELECT `+issueColumns+` FROM issues i WHERE id = ?`, id,
 	))
 	if err != nil {
 		return nil, fmt.Errorf("getting issue %d: %w", id, err)
@@ -88,8 +108,7 @@ func (s *Store) GetIssueByResponseID(
 	ctx context.Context, responseID int64,
 ) (*Issue, error) {
 	iss, err := scanIssue(s.read.QueryRowContext(ctx,
-		`SELECT i.id, i.group_id, i.title, i.month, i.year, i.status, i.opens_at,
-		        i.deadline, i.published_at, i.created_at, i.questions_curated_at
+		`SELECT `+issueColumns+`
 		 FROM issues i
 		 JOIN questions q ON q.issue_id = i.id
 		 JOIN responses r ON r.question_id = q.id
@@ -110,7 +129,7 @@ func (s *Store) GetIssueByMonthYear(
 ) (*Issue, error) {
 	iss, err := scanIssue(s.read.QueryRowContext(ctx,
 		`SELECT `+issueColumns+`
-		 FROM issues WHERE group_id = ? AND month = ? AND year = ?
+		 FROM issues i WHERE group_id = ? AND month = ? AND year = ?
 		 ORDER BY created_at DESC LIMIT 1`, groupID, month, year,
 	))
 	if err != nil {
@@ -127,7 +146,7 @@ func (s *Store) GetActiveIssue(ctx context.Context, groupID int64) (*Issue, erro
 	// they open) must not read as the current round.
 	iss, err := scanIssue(s.read.QueryRowContext(ctx,
 		`SELECT `+issueColumns+`
-		 FROM issues
+		 FROM issues i
 		 WHERE group_id = ?
 		   AND (status = 'collecting'
 		    OR (status = 'draft' AND opens_at <= ?))
@@ -167,7 +186,7 @@ func (s *Store) HasActiveIssue(ctx context.Context, groupID int64) (bool, error)
 func (s *Store) GetUpcomingDraftIssue(ctx context.Context, groupID int64) (*Issue, error) {
 	iss, err := scanIssue(s.read.QueryRowContext(ctx,
 		`SELECT `+issueColumns+`
-		 FROM issues
+		 FROM issues i
 		 WHERE group_id = ? AND status = 'draft' AND opens_at > ?
 		 ORDER BY opens_at ASC
 		 LIMIT 1`,
@@ -191,7 +210,7 @@ func (s *Store) GetLatestPublishedIssue(
 ) (*Issue, error) {
 	iss, err := scanIssue(s.read.QueryRowContext(ctx,
 		`SELECT `+issueColumns+`
-		 FROM issues
+		 FROM issues i
 		 WHERE group_id = ? AND status = 'published' AND published_at IS NOT NULL
 		 ORDER BY published_at DESC
 		 LIMIT 1`, groupID,
@@ -212,7 +231,7 @@ func (s *Store) GetLatestPublishedIssue(
 func (s *Store) GetNextDraftIssue(ctx context.Context, groupID int64) (*Issue, error) {
 	iss, err := scanIssue(s.read.QueryRowContext(ctx,
 		`SELECT `+issueColumns+`
-		 FROM issues
+		 FROM issues i
 		 WHERE group_id = ? AND status = 'draft'
 		 ORDER BY opens_at ASC
 		 LIMIT 1`, groupID,
@@ -367,14 +386,14 @@ func (s *Store) ListIssues(
 	if status != nil {
 		rows, err = s.read.QueryContext(ctx,
 			`SELECT `+issueColumns+`
-			 FROM issues WHERE group_id = ? AND status = ?
+			 FROM issues i WHERE group_id = ? AND status = ?
 			 ORDER BY year DESC, month DESC, id DESC`,
 			groupID, *status,
 		)
 	} else {
 		rows, err = s.read.QueryContext(ctx,
 			`SELECT `+issueColumns+`
-			 FROM issues WHERE group_id = ?
+			 FROM issues i WHERE group_id = ?
 			 ORDER BY year DESC, month DESC, id DESC`,
 			groupID,
 		)

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -220,4 +221,134 @@ func countPendingByType(t *testing.T, s *Store, eventType string) int {
 	}
 
 	return count
+}
+
+// TestLocalZoneTimesStoreAsUTC pins the store to UTC on write. Times built
+// in a circle's zone used to be stored as local wall clock, so the text
+// comparisons against CURRENT_TIMESTAMP fired Los Angeles events early and
+// Auckland events late, and zones with a numeric abbreviation ("+0545")
+// were written in a form the driver could not scan back.
+func TestLocalZoneTimesStoreAsUTC(t *testing.T) {
+	ctx := context.Background()
+
+	for _, tz := range []string{"America/Los_Angeles", "Pacific/Auckland", "Asia/Kathmandu"} {
+		t.Run(tz, func(t *testing.T) {
+			s := newTestStore(t)
+			loc, err := time.LoadLocation(tz)
+			require.NoError(t, err)
+
+			_, err = s.write.ExecContext(ctx,
+				"UPDATE settings SET timezone = ? WHERE group_id = 1", tz)
+			require.NoError(t, err)
+
+			opened := time.Now().Add(-time.Hour).In(loc)
+			issueID, err := s.CreateIssue(ctx, 1, nil, 1, 2026, opened, opened.Add(72*time.Hour))
+			require.NoError(t, err)
+
+			require.NoError(t, s.CreateSchedulerEvent(ctx, &issueID, "reminder_1",
+				time.Now().Add(-time.Hour).In(loc)))
+			require.NoError(t, s.CreateSchedulerEvent(ctx, &issueID, "reminder_2",
+				time.Now().Add(time.Hour).In(loc)))
+
+			overdue, err := s.GetOverdueEvents(ctx)
+			require.NoError(t, err)
+			require.Len(t, overdue, 1, "only the event an hour ago is due")
+			assert.Equal(t, "reminder_1", overdue[0].EventType)
+
+			issues, err := s.ListIssues(ctx, 1, nil)
+			require.NoError(t, err, "issues must scan back")
+			require.Len(t, issues, 1)
+			assert.True(t, issues[0].OpensAt.Equal(opened))
+			assert.Equal(t, tz, issues[0].Deadline.Location().String(),
+				"issue times come back in the circle's zone, so pages show its calendar day")
+
+			active, err := s.HasActiveIssue(ctx, 1)
+			require.NoError(t, err)
+			assert.True(t, active, "a draft that opened an hour ago is active")
+		})
+	}
+}
+
+// TestMigration028RewritesLocalTimes feeds migration 028 the forms the old
+// driver default wrote, including an unreadable numeric-abbreviation zone
+// and the same instant queued twice in different zones.
+func TestMigration028RewritesLocalTimes(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+
+	now := time.Now().UTC()
+	issueID, err := s.CreateIssue(ctx, 1, nil, 1, 2026, now, now)
+	require.NoError(t, err)
+
+	_, err = s.write.ExecContext(ctx,
+		`UPDATE issues SET opens_at = '2026-12-07 20:34:30.1975 +0545 +0545',
+		 deadline = '2026-12-07 09:00:00 -0800 PST' WHERE id = ?`, issueID)
+	require.NoError(t, err)
+
+	// One instant (17:00 UTC) as Los Angeles, Auckland and London text;
+	// the Auckland copy already fired. Both the Los Angeles and Auckland
+	// copies logged an email to the same member, and only Auckland's sent.
+	_, err = s.write.ExecContext(ctx,
+		`INSERT INTO scheduler_events (id, issue_id, event_type, scheduled_at, fired_at) VALUES
+		 (10, ?, 'auto_close', '2026-12-07 09:00:00 -0800 PST', NULL),
+		 (11, ?, 'auto_close', '2026-12-08 06:00:00 +1300 NZDT', '2026-12-07 17:00:01'),
+		 (12, ?, 'reminder_1', '2026-12-06 09:00:00 +0000 UTC', NULL),
+		 (13, ?, 'auto_close', '2026-12-07 17:00:00 +0000 GMT', NULL)`,
+		issueID, issueID, issueID, issueID)
+	require.NoError(t, err)
+
+	userID := seedUser(t, s, "a", "a@example.com")
+	_, err = s.write.ExecContext(ctx,
+		`INSERT INTO email_log (id, user_id, type, scheduler_event_id, status) VALUES
+		 (1, ?, 'reminder', 10, 'failed'),
+		 (2, ?, 'reminder', 11, 'sent')`, userID, userID)
+	require.NoError(t, err)
+
+	_, err = s.write.ExecContext(ctx, "DELETE FROM schema_migrations WHERE version = 28")
+	require.NoError(t, err)
+	require.NoError(t, s.RunMigrations(ctx))
+
+	var opens, deadline string
+	require.NoError(t, s.write.QueryRowContext(ctx,
+		"SELECT CAST(opens_at AS TEXT), CAST(deadline AS TEXT) FROM issues WHERE id = ?",
+		issueID).Scan(&opens, &deadline))
+	assert.Equal(t, "2026-12-07 14:49:30.1975 +0000 UTC", opens)
+	assert.Equal(t, "2026-12-07 17:00:00 +0000 UTC", deadline)
+
+	issues, err := s.ListIssues(ctx, 1, nil)
+	require.NoError(t, err, "the +0545 row scans after the migration")
+	require.Len(t, issues, 1)
+
+	rows, err := s.write.QueryContext(ctx,
+		`SELECT id, CAST(scheduled_at AS TEXT), fired_at IS NOT NULL
+		 FROM scheduler_events WHERE issue_id = ? ORDER BY id`, issueID)
+	require.NoError(t, err)
+
+	defer rows.Close()
+
+	var got []string
+
+	for rows.Next() {
+		var (
+			id    int64
+			at    string
+			fired bool
+		)
+
+		require.NoError(t, rows.Scan(&id, &at, &fired))
+		got = append(got, fmt.Sprintf("%d %s fired=%v", id, at, fired))
+	}
+
+	require.NoError(t, rows.Err())
+	assert.Equal(t, []string{
+		"10 2026-12-07 17:00:00 +0000 UTC fired=true",
+		"12 2026-12-06 09:00:00 +0000 UTC fired=false",
+	}, got, "duplicates collapse into the lowest id and keep the firing")
+
+	var links string
+	require.NoError(t, s.write.QueryRowContext(ctx,
+		`SELECT group_concat(id || ':' || COALESCE(scheduler_event_id, 'none'), ' ')
+		 FROM (SELECT * FROM email_log ORDER BY id)`).Scan(&links))
+	assert.Equal(t, "1:none 2:10", links,
+		"the sent row follows the surviving event; the other keeps its history unlinked")
 }
