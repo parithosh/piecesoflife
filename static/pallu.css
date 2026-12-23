@@ -4251,6 +4251,9 @@ nav.pl-nav .pl-nav-loops-menu a.pl-nav-loop:hover { background: var(--strip); co
     margin-top: 4px;
 }
 
+/* oat.css keeps [hidden] inside @layer base, which display: flex defeats */
+.pl-ramble-block-tools[hidden] { display: none; }
+
 .pl-block-tool {
     border: 0;
     background: transparent;
