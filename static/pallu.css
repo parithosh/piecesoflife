@@ -3322,6 +3322,10 @@ input.pl-field::placeholder,
 .pl-memento-link a { color: var(--rani); }
 
 .pl-memento-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
     margin-top: 26px;
     padding-top: 16px;
     border-top: 1px dashed var(--line);
@@ -3330,6 +3334,8 @@ input.pl-field::placeholder,
     color: var(--ink-soft);
 }
 .pl-memento-foot strong { color: var(--rani); }
+.pl-memento-seal { flex: none; width: 112px; height: 112px; }
+.pl-memento-seal svg { display: block; width: 100%; height: 100%; }
 
 .pl-memento-note {
     margin: 18px 4px 0;
@@ -4164,11 +4170,12 @@ nav.pl-nav .pl-nav-loops-menu a.pl-nav-loop:hover { background: var(--strip); co
 
 .pl-ramble-today-head {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
     gap: 12px;
     margin-bottom: 10px;
 }
+.pl-ramble-today-head .pl-nb-date { margin: 0; flex: 1; }
 
 .pl-ramble-editor {
     width: 100%;
@@ -4207,6 +4214,16 @@ nav.pl-nav .pl-nav-loops-menu a.pl-nav-loop:hover { background: var(--strip); co
     align-items: center;
     gap: 12px;
 }
+
+/* the moon that night (micrographics.mjs), sized to sit on the date line */
+.pl-ramble-moon {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    color: var(--rani);
+    --mg-fill: var(--marigold);
+}
+.pl-ramble-moon svg { display: block; width: 100%; height: 100%; }
 
 .pl-ramble-day-head .pl-nb-date { margin: 0; flex: 1; }
 .pl-ramble-day-head .pl-nb-date::after { flex: 1; width: auto; height: 1px;
@@ -5062,4 +5079,43 @@ button.pl-q-together-link { box-shadow: none; }
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--peacock);
+}
+
+/* ================================================================== *
+ * Micrographics — small marks drawn from real values (micrographics.mjs)
+ * ================================================================== */
+
+/* Each cloth sets the threads that read on it, in the current fabric. */
+[data-mg] { --font-mono: "Commit Mono", ui-monospace, monospace; background: var(--mg-ground); }
+[data-mg="ivory"] { --mg-ground: var(--ivory); color: var(--rani); --mg-hi: var(--sindoor); --mg-2: var(--marigold); --mg-3: var(--peacock); --mg-fill: var(--marigold); }
+[data-mg="rani"] { --mg-ground: var(--rani); color: var(--on-rani); --mg-hi: var(--marigold); --mg-2: var(--marigold); --mg-3: var(--rani-line); --mg-fill: var(--marigold); }
+
+/* Colophon: closes a published issue. Paged reading shows it on the last page only. */
+.pl-colophon {
+    padding: 26px max(34px, calc((100vw - 1160px) / 2 + 34px)) 24px;
+    border-top: 3px solid var(--zari);
+}
+.pl-colophon[hidden],
+.published-issue:not(.is-scroll) .published-pager:has(.published-pager-card--next:not(.is-finish)) ~ .pl-colophon { display: none; }
+.pl-colophon > svg { display: block; max-width: 100%; height: auto; }
+.pl-colophon-strip { margin-top: 20px; overflow: hidden; }
+.pl-colophon-strip svg { display: block; max-width: none; } /* full size, clipped */
+
+/* Lamps on the open round: a lit one for each member whose answers are in. */
+.pl-lamps { margin: 0 0 16px; background: none; text-align: center; }
+.pl-lamps svg { display: block; max-width: min(100%, 210px); height: auto; margin: 0 auto; }
+.pl-lamps figcaption { margin-top: 6px; font: 400 13px/1.4 var(--font-ui); color: var(--nav-muted); }
+
+/* A circle without a photo gets a kolam: one dot for each member. */
+.pl-loop-card-kolam {
+    width: 72px;
+    height: 72px;
+    color: var(--loop-main, var(--rani));
+    --mg-hi: var(--sindoor);
+    --mg-2: var(--marigold);
+}
+.pl-loop-card-kolam svg { display: block; width: 100%; height: 100%; }
+
+@media (max-width: 760px) {
+    .pl-colophon { padding: 22px 24px; }
 }

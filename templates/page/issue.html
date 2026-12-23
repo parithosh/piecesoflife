@@ -622,6 +622,15 @@
         </form>
       </section>
       {{end}}
+
+      {{/* Drawn by the module below; the masthead already says all of this. */}}
+      <section class="pl-colophon" data-mg="rani" data-colophon hidden aria-label="Colophon"
+               data-circle="{{.Settings.LoopName}}"
+               data-edition="{{.Issue.Year}}-{{printf "%02d" .Issue.Month}}"
+               data-month="{{.Issue.OpensAt | formatDate}}"
+               data-number="{{.IssueNumber}}"
+               data-answers="{{jsonMarshal .Cloth}}"
+               data-tally="{{.PeopleCount}} {{if eq .PeopleCount 1}}person{{else}}people{{end}} · {{.AnswerCount}} answer{{if ne .AnswerCount 1}}s{{end}}{{if .PhotoCount}} · {{.PhotoCount}} photo{{if ne .PhotoCount 1}}s{{end}}{{end}}"></section>
     </div>
   </section>
 </div>
@@ -639,4 +648,17 @@
 <script src="/static/lightbox.js?v={{assetVersion}}"></script>
 <script src="/static/social.js?v={{assetVersion}}"></script>
 <script src="/static/issue-views.js?v={{assetVersion}}"></script>
+<script type="module" nonce="{{.CSPNonce}}">
+import { cloth, lockup, strip, weave } from "/static/micrographics.mjs?v={{assetVersion}}";
+const colophon = document.querySelector('[data-colophon]');
+const { circle, edition, month, number, tally } = colophon.dataset;
+const answers = JSON.parse(colophon.dataset.answers);
+// The memento seal draws the same cloth. Issues without answers get a weave of their name.
+const mark = answers?.length ? cloth({ answers }) : weave({ text: `${circle} ${edition}` });
+colophon.innerHTML =
+    lockup({ mark, lines: [circle, month], chip: `Issue ${number}` }) +
+    // Wider than any screen: the card clips it, so the hatching runs off the edge.
+    `<div class="pl-colophon-strip">${strip({ text: tally, width: 2600 })}</div>`;
+colophon.hidden = false;
+</script>
 {{end}}

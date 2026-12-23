@@ -23,6 +23,8 @@ type LoopCard struct {
 	// LatestEdition is the newest published edition's label ("July 2026"),
 	// empty when nothing has been published yet.
 	LatestEdition string
+	// MemberCount is the circle's active members; 0 when unknown.
+	MemberCount int
 }
 
 // LoopsPageData is the template data for the "Your Loops" page.
@@ -73,6 +75,10 @@ func (s *Server) handleLoopsPage(w http.ResponseWriter, r *http.Request) {
 		if issues, err := s.store.ListIssues(ctx, ug.GroupID, &published); err == nil &&
 			len(issues) > 0 {
 			card.LatestEdition = formatDate(issues[0].OpensAt)
+		}
+
+		if members, err := s.store.ListActiveGroupMembers(ctx, ug.GroupID); err == nil {
+			card.MemberCount = len(members)
 		}
 
 		cards = append(cards, card)

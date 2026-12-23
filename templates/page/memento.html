@@ -123,6 +123,11 @@
 
             <footer class="pl-memento-foot">
                 <span>A memento from <strong>{{.Settings.LoopName}}</strong>.</span>
+                <span class="pl-memento-seal" data-mg="ivory" data-seal
+                      data-circle="{{.Settings.LoopName}}"
+                      data-edition="{{.Issue.Year}}-{{printf "%02d" .Issue.Month}}"
+                      data-month="{{.Issue.OpensAt | formatDate}}"
+                      data-answers="{{jsonMarshal .Cloth}}"></span>
             </footer>
         </div>
     </div>
@@ -139,4 +144,12 @@
 
 {{define "scripts"}}
 <script src="/static/lightbox.js?v={{assetVersion}}"></script>
+<script type="module" nonce="{{.CSPNonce}}">
+import { cloth, seal, weave } from "/static/micrographics.mjs?v={{assetVersion}}";
+const el = document.querySelector('[data-seal]');
+const { circle, edition, month } = el.dataset;
+const answers = JSON.parse(el.dataset.answers);
+const mark = answers?.length ? cloth({ answers }) : weave({ text: `${circle} ${edition}` });
+el.innerHTML = seal({ text: `${circle} · ${month}`, mark });
+</script>
 {{end}}

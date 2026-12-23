@@ -20,6 +20,7 @@
     <section class="pl-ramble-today" aria-label="Today's page"
              data-ramble-today data-server-today="{{.Today}}">
       <div class="pl-ramble-today-head">
+        <span class="pl-ramble-moon" data-moon></span>
         <h2 class="pl-nb-date" data-today-label>Today</h2>
         <span class="save-status" data-compose-status></span>
       </div>
@@ -47,6 +48,7 @@
       {{if eq .Kind "day"}}
       <article class="pl-ramble-day" data-ramble-day="{{.Day.Ramble.Day}}">
         <div class="pl-ramble-day-head">
+          <span class="pl-ramble-moon" data-moon></span>
           <h3 class="pl-nb-date">{{.DayDisplay}}</h3>
           <button type="button" class="pl-ramble-edit-btn" data-day-edit>Edit</button>
         </div>
@@ -144,6 +146,14 @@
 {{define "scripts"}}
 <script src="/static/recorder.js?v={{assetVersion}}"></script>
 <script src="/static/editor.js?v={{assetVersion}}"></script>
+<script type="module" nonce="{{.CSPNonce}}">
+import { moon } from "/static/micrographics.mjs?v={{assetVersion}}";
+// Runs after the page script, which sets today's date from the browser's clock.
+document.querySelectorAll('[data-moon]').forEach(el => {
+    const day = el.closest('[data-ramble-day], [data-ramble-today]').dataset;
+    el.innerHTML = moon({ date: `${day.rambleDay || day.day}T20:00Z` });
+});
+</script>
 <script nonce="{{.CSPNonce}}">
 (function () {
     // "Today" is the browser's day, not the server's — the page you opened
