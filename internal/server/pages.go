@@ -52,6 +52,10 @@ type CurrentIssueCard struct {
 	QuestionCount int
 	AnsweredCount int
 	Submitted     bool
+	// Responded of TotalMembers have sent their answers in, counted as on the
+	// admin dashboard. TotalMembers is 0 when unknown.
+	Responded    int
+	TotalMembers int
 }
 
 // IssuePageData is the template data for a published issue page.
@@ -65,6 +69,11 @@ type IssuePageData struct {
 	PeopleCount int
 	AnswerCount int
 	PhotoCount  int
+	// IssueNumber is this edition's place among the circle's published
+	// issues, oldest first, starting at 1.
+	IssueNumber int
+	// Cloth is the issue's answers as a nameless grid (store.GetIssueCloth).
+	Cloth [][]int
 	// CurrentQ is the 1-based question the page opens on (?q=N, clamped to
 	// the question count, plus one extra page when the dump exists);
 	// CurrentQIdx is its 0-based twin for index math.
@@ -164,6 +173,9 @@ type MementoPageData struct {
 	OGDescription string
 	OGImage       string // absolute URL, may be empty
 	Public        bool   // true when viewed anonymously
+
+	// Cloth is the whole issue's answers as a nameless grid, for the seal.
+	Cloth [][]int
 }
 
 // handleIssueArchive renders the issue archive page listing all published issues.
@@ -244,6 +256,15 @@ func (s *Server) handleIssueArchive(w http.ResponseWriter, r *http.Request) {
 			QuestionCount: visibleCount,
 			AnsweredCount: len(userResponses),
 			Submitted:     submitted,
+		}
+
+		if progress, pErr := s.store.GetSubmissionProgress(ctx, currentIssue.ID); pErr != nil {
+			s.logger.WarnContext(ctx, "Failed to load progress for archive page",
+				slog.Int64("issue_id", currentIssue.ID),
+				slog.String("error", pErr.Error()))
+		} else {
+			currentCard.Responded = progress.Responded
+			currentCard.TotalMembers = progress.TotalMembers
 		}
 	}
 
@@ -350,12 +371,20 @@ func (s *Server) handleIssuePage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// allIssues runs newest edition first, so the issue's number is how many
+	// published ones remain from it to the end.
 	var targetIssue *store.Issue
+	issueNumber := 0
 	for i := range allIssues {
 		iss := &allIssues[i]
-		if iss.Year == year && iss.Month == month && iss.Status == "published" {
+		if iss.Status != "published" {
+			continue
+		}
+		if targetIssue == nil && iss.Year == year && iss.Month == month {
 			targetIssue = iss
-			break
+		}
+		if targetIssue != nil {
+			issueNumber++
 		}
 	}
 
@@ -605,6 +634,8 @@ func (s *Server) handleIssuePage(w http.ResponseWriter, r *http.Request) {
 		PeopleCount:             len(people),
 		AnswerCount:             len(responses),
 		PhotoCount:              photoCount,
+		IssueNumber:             issueNumber,
+		Cloth:                   s.loadIssueCloth(ctx, targetIssue.ID),
 		CurrentQ:                currentQ,
 		CurrentQIdx:             currentQ - 1,
 		DumpGroups:              dumpGroups,
@@ -622,6 +653,21 @@ func (s *Server) handleIssuePage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	s.renderPage(w, "issue.html", data)
+}
+
+// loadIssueCloth returns the grid behind the issue's cloth mark, or nil when
+// it can't be read; the page then draws a plain weave.
+func (s *Server) loadIssueCloth(ctx context.Context, issueID int64) [][]int {
+	cloth, err := s.store.GetIssueCloth(ctx, issueID)
+	if err != nil {
+		s.logger.WarnContext(ctx, "Failed to load issue cloth",
+			slog.Int64("issue_id", issueID),
+			slog.String("error", err.Error()))
+
+		return nil
+	}
+
+	return cloth
 }
 
 // handleRespondPage renders the response editor for the current user.
@@ -1303,6 +1349,7 @@ func (s *Server) handleMemento(w http.ResponseWriter, r *http.Request) {
 		OGDescription: ogDesc,
 		OGImage:       ogImage,
 		Public:        !isMember,
+		Cloth:         s.loadIssueCloth(ctx, issue.ID),
 	}
 
 	s.renderPage(w, "memento.html", data)

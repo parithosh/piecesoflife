@@ -42,6 +42,12 @@
             </div>
 
             <div class="pl-current-actions">
+                {{if .CurrentIssue.TotalMembers}}
+                <figure class="pl-lamps" data-mg="rani">
+                    <div data-lamps data-lit="{{.CurrentIssue.Responded}}" data-of="{{.CurrentIssue.TotalMembers}}" aria-hidden="true"></div>
+                    <figcaption>{{.CurrentIssue.Responded}} of {{.CurrentIssue.TotalMembers}} answered</figcaption>
+                </figure>
+                {{end}}
                 {{if gt .CurrentIssue.QuestionCount 0}}
                 <a class="pl-btn pl-btn--gold" href="/issues/{{.CurrentIssue.Issue.ID}}/respond">
                     {{if .CurrentIssue.Submitted}}Edit answers{{else if gt .CurrentIssue.AnsweredCount 0}}Continue answers{{else}}Answer questions{{end}} →
@@ -139,4 +145,11 @@
 
 {{define "scripts"}}
 <script src="/static/suggest-question.js?v={{assetVersion}}"></script>
+{{if and .CurrentIssue .CurrentIssue.TotalMembers}}
+<script type="module" nonce="{{.CSPNonce}}">
+import { lamps } from "/static/micrographics.mjs?v={{assetVersion}}";
+const el = document.querySelector('[data-lamps]');
+el.innerHTML = lamps({ lit: Number(el.dataset.lit), of: Number(el.dataset.of) });
+</script>
+{{end}}
 {{end}}

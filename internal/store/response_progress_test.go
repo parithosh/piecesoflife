@@ -58,3 +58,66 @@ func TestSubmissionProgressCountsAdminsByDefault(t *testing.T) {
 	assert.Equal(t, 1, prog.TotalMembers, "admin left out of denominator")
 	assert.Equal(t, 0, prog.Responded, "admin's submission no longer counts")
 }
+
+// TestGetIssueCloth pins what the colophon and the public seal may show: only
+// submitted answers with content to circle-wide questions, sorted so that a
+// row's place never tells who it is.
+func TestGetIssueCloth(t *testing.T) {
+	st := newTestStore(t)
+	ctx := context.Background()
+
+	now := time.Now().UTC()
+	issueID, err := st.CreateIssue(ctx, 1, nil, 5, 2026, now, now.Add(time.Hour))
+	require.NoError(t, err)
+
+	questions := make([]int64, 4)
+	for i := range questions {
+		questions[i], err = st.CreateQuestion(ctx, issueID, "Q", nil, "bank", nil, i)
+		require.NoError(t, err)
+	}
+
+	// One answer, two answers, a draft only.
+	ana := seedUser(t, st, "ana", "ana@example.com")
+	ben := seedUser(t, st, "ben", "ben@example.com")
+	cat := seedUser(t, st, "cat", "cat@example.com")
+
+	// Question 4 is ana's hot seat; nobody answers question 3.
+	_, err = st.write.ExecContext(ctx,
+		"UPDATE questions SET target_user_id = ? WHERE id = ?", ana, questions[3])
+	require.NoError(t, err)
+
+	answer := func(userID, questionID int64, draft bool, blocks ...[2]string) {
+		res, err := st.write.ExecContext(ctx,
+			`INSERT INTO responses (user_id, question_id, is_draft, share_token)
+			 VALUES (?, ?, ?, hex(randomblob(8)))`, userID, questionID, draft)
+		require.NoError(t, err)
+		id, err := res.LastInsertId()
+		require.NoError(t, err)
+
+		for _, b := range blocks {
+			column := "file_path"
+			if b[0] == "text" {
+				column = "content"
+			}
+			_, err := st.write.ExecContext(ctx,
+				"INSERT INTO response_blocks (response_id, type, "+column+") VALUES (?, ?, ?)",
+				id, b[0], b[1])
+			require.NoError(t, err)
+		}
+	}
+
+	answer(ana, questions[0], false, [2]string{"text", " \n\t"})
+	answer(ana, questions[1], false, [2]string{"audio", "a.webm"}, [2]string{"text", "hi"})
+	answer(ana, questions[3], false, [2]string{"text", "hot"})
+	answer(ben, questions[0], false, [2]string{"text", "hi"}, [2]string{"photo", "b.jpg"})
+	answer(ben, questions[1], false, [2]string{"text", "hi"})
+	answer(ben, questions[2], false)
+	answer(cat, questions[0], true, [2]string{"text", "unsent"})
+
+	cloth, err := st.GetIssueCloth(ctx, issueID)
+	require.NoError(t, err)
+	assert.Equal(t, [][]int{
+		{ClothPhoto, ClothWords},
+		{ClothSkipped, ClothRecording},
+	}, cloth)
+}

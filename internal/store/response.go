@@ -1,12 +1,14 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -728,6 +730,101 @@ func (s *Store) ReorderBlocks(
 	}
 
 	return nil
+}
+
+// Kinds of answer in an issue's cloth, richest last: an answer with several
+// kinds of block counts as the highest.
+const (
+	ClothSkipped = iota
+	ClothWords
+	ClothPhoto
+	ClothRecording
+)
+
+// GetIssueCloth returns an issue's submitted answers as a grid: one row per
+// member who answered, one kind per circle-wide question that got an answer.
+// Hot-seat questions stay out, since a gap there would point at one person.
+//
+// Rows are sorted fullest first and carry no names, so their order says
+// nothing about who is who.
+func (s *Store) GetIssueCloth(ctx context.Context, issueID int64) ([][]int, error) {
+	// The WHERE clause mirrors HasAnswerContent.
+	rows, err := s.read.QueryContext(ctx,
+		`SELECT r.user_id, q.id,
+		        MAX(CASE rb.type WHEN 'audio' THEN ? WHEN 'video' THEN ?
+		                         WHEN 'photo' THEN ? ELSE ? END)
+		 FROM responses r
+		 JOIN questions q ON q.id = r.question_id
+		 JOIN response_blocks rb ON rb.response_id = r.id
+		 WHERE q.issue_id = ? AND q.target_user_id IS NULL AND r.is_draft = 0
+		   AND CASE rb.type
+		         WHEN 'text' THEN TRIM(COALESCE(rb.content, ''), char(9, 10, 13, 32)) <> ''
+		         WHEN 'link' THEN COALESCE(rb.link_url, '') <> ''
+		         ELSE COALESCE(rb.file_path, '') <> ''
+		       END
+		 GROUP BY r.user_id, q.id
+		 ORDER BY q.sort_order, q.id`,
+		ClothRecording, ClothRecording, ClothPhoto, ClothWords, issueID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("getting cloth of issue %d: %w", issueID, err)
+	}
+
+	defer rows.Close()
+
+	column := make(map[int64]int, 8)
+	byMember := make(map[int64]map[int]int, 8)
+
+	for rows.Next() {
+		var userID, questionID int64
+		var kind int
+
+		if err := rows.Scan(&userID, &questionID, &kind); err != nil {
+			return nil, fmt.Errorf("scanning cloth answer: %w", err)
+		}
+
+		if _, seen := column[questionID]; !seen {
+			column[questionID] = len(column)
+		}
+
+		if byMember[userID] == nil {
+			byMember[userID] = make(map[int]int, 8)
+		}
+
+		byMember[userID][column[questionID]] = kind
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterating cloth answers: %w", err)
+	}
+
+	cloth := make([][]int, 0, len(byMember))
+
+	for _, kinds := range byMember {
+		row := make([]int, len(column))
+		for c, kind := range kinds {
+			row[c] = kind
+		}
+
+		cloth = append(cloth, row)
+	}
+
+	answered := func(row []int) int {
+		n := 0
+		for _, kind := range row {
+			if kind != ClothSkipped {
+				n++
+			}
+		}
+
+		return n
+	}
+
+	slices.SortFunc(cloth, func(a, b []int) int {
+		return cmp.Or(cmp.Compare(answered(b), answered(a)), slices.Compare(b, a))
+	})
+
+	return cloth, nil
 }
 
 // HasAnswerContent reports whether a response's blocks hold anything a reader

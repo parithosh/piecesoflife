@@ -599,6 +599,33 @@ func TestIssuePageQuestionClamping(t *testing.T) {
 	}
 }
 
+// TestIssuePageNumbersEditions verifies the colophon's issue number: a place
+// in edition order among published issues, whatever order they were created in.
+func TestIssuePageNumbersEditions(t *testing.T) {
+	env := newIntegrationEnv(t)
+	memberID := env.createUserWithRole(t, "Member", "member@example.com", "member").ID
+	session := env.sessionCookie(t, memberID)
+
+	env.seedIssue(t, "published", 5, 2026, 1)
+	env.seedIssue(t, "published", 12, 2025, 1)
+	env.seedIssue(t, "published", 2, 2026, 1)
+	env.seedIssue(t, "collecting", 3, 2026, 1)
+
+	for path, want := range map[string]string{
+		"/issues/2025/12": `data-number="1"`,
+		"/issues/2026/2":  `data-number="2"`,
+		"/issues/2026/5":  `data-number="3"`,
+	} {
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		req.AddCookie(session)
+
+		rr := env.do(t, req)
+
+		require.Equal(t, http.StatusOK, rr.Code, path)
+		assert.Contains(t, rr.Body.String(), want, path)
+	}
+}
+
 // TestManualPublishSchedulesNextIssue verifies that publishing an issue
 // through the admin API queues the create_next_issue scheduler event when
 // auto-create is on (previously only the scheduler's auto-publish path did,
