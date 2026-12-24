@@ -37,6 +37,26 @@
         return `/api/dump/${panel.dataset.dumpItemId}/comments`;
     }
 
+    // The page draws a woven medallion into every [data-crest], and colours
+    // threads by who started them, when this event reaches it.
+    function announce(panel) {
+        panel.dispatchEvent(new CustomEvent('pol:comments', { bubbles: true }));
+    }
+
+    function avatarHTML(id, name, url) {
+        return url
+            ? `<span class="comment-ava"><img src="${escapeHtml(url)}" alt=""></span>`
+            : `<span class="comment-ava" data-crest="${id}">${escapeHtml(([...(name || '?')][0]).toUpperCase())}</span>`;
+    }
+
+    // Who a new comment is addressed to: the answer's or notebook's author,
+    // unless that's the reader.
+    function composerPrompt(panel) {
+        const box = panel.closest('[data-user-name]');
+        if (!box || Number(box.dataset.userId) === window.POLUser?.id) return 'Add a comment…';
+        return `Write to ${box.dataset.userName}…`;
+    }
+
     // CSRF helpers (getCSRFToken/apiHeaders) come from the base layout.
 
     function commentLabel(count) {
@@ -58,8 +78,9 @@
             </button>
             <div class="comment-thread">
                 <ul class="comment-list"></ul>
-                <form class="comment-form">
-                    <textarea class="comment-body-input" placeholder="Add a comment..."
+                <form class="comment-form comment-main-form">
+                    ${window.POLUser ? avatarHTML(window.POLUser.id, window.POLUser.name, window.POLUser.avatar) : ''}
+                    <textarea class="comment-body-input" placeholder="${escapeHtml(composerPrompt(panel))}"
                               rows="1" maxlength="4000"></textarea>
                     <div class="comment-form-actions">
                         <span class="comment-status"></span>
@@ -71,6 +92,8 @@
                 </form>
             </div>
         `;
+
+        announce(panel);
 
         if (count > 0) {
             loadComments(panel);
@@ -99,23 +122,26 @@
         // Replies always target the top-level comment so the thread stays
         // one level deep no matter which comment the user replies to.
         const replyTarget = c.parent_id || c.id;
-        const mine = window.POLUserID && c.user_id === window.POLUserID;
+        const mine = c.user_id === window.POLUser?.id;
         return `
-            <li class="comment-item" data-comment-id="${c.id}"
+            <li class="comment-item" data-comment-id="${c.id}" data-author-id="${c.user_id}"
                 data-raw-body="${escapeHtml(c.body || '')}">
+                ${avatarHTML(c.user_id, c.author_name, c.author_avatar_url)}
                 <div class="comment-meta">
                     <strong>${escapeHtml(c.author_name)}</strong>
                     <span>${formatTimestamp(c.created_at)}</span>
                     ${c.edited_at ? '<span class="comment-edited">(edited)</span>' : ''}
                 </div>
                 <div class="comment-body">${safeCommentHTML(c)}</div>
+                <div class="comment-tools">
                 <button type="button" class="comment-reply-btn"
                         data-reply-to="${replyTarget}"
-                        aria-label="Reply to ${escapeHtml(c.author_name)}">↳ reply</button>
+                        aria-label="Reply to ${escapeHtml(c.author_name)}">Reply</button>
                 ${mine ? `
                 <button type="button" class="comment-reply-btn comment-edit-btn"
                         data-edit-comment="${c.id}"
-                        aria-label="Edit your comment">✎ edit</button>` : ''}
+                        aria-label="Edit your comment">Edit</button>` : ''}
+                </div>
                 ${replies && replies.length ? `
                 <ul class="comment-replies">
                     ${replies.map(r => commentItemHTML(r, null)).join('')}
@@ -223,6 +249,7 @@
 
         panel.dataset.commentCount = String(comments.length);
         updateToggle(panel, comments.length);
+        announce(panel);
     }
 
     function removeReplyForm(scope) {
@@ -254,7 +281,7 @@
                 </span>
             </div>
         `;
-        // Insert after the reply button, before any nested replies, so the
+        // Insert after the buttons, before any nested replies, so the
         // composer reads as part of this comment.
         const replies = item.querySelector(':scope > .comment-replies');
         item.insertBefore(form, replies || null);

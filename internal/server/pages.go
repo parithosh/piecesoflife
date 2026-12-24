@@ -74,9 +74,12 @@ type IssuePageData struct {
 	IssueNumber int
 	// Cloth is the issue's answers as a nameless grid (store.GetIssueCloth).
 	Cloth [][]int
-	// CurrentQ is the 1-based question the page opens on (?q=N, clamped to
-	// the question count, plus one extra page when the dump exists);
-	// CurrentQIdx is its 0-based twin for index math.
+	// People and Contents make up the issue's cover (see issueCover).
+	People   []IssuePerson
+	Contents []IssueContentsRow
+	// CurrentQ is the 1-based page the issue opens on (?q=N, clamped to
+	// PageCount), or 0 for the cover; CurrentQIdx is its 0-based twin for
+	// index math.
 	CurrentQ    int
 	CurrentQIdx int
 	// DumpGroups is the photo & video dump grouped per contributor — the
@@ -451,12 +454,12 @@ func (s *Server) handleIssuePage(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Tally masthead counts: distinct authors, total answers, and photos.
-	people := make(map[int64]struct{}, len(responses))
+	authors := make(map[int64]struct{}, len(responses))
 	commentCounts := make(map[int64]int, len(responses))
 	photoCount := 0
 
 	for i := range responses {
-		people[responses[i].Response.UserID] = struct{}{}
+		authors[responses[i].Response.UserID] = struct{}{}
 		for j := range responses[i].Blocks {
 			if responses[i].Blocks[j].Type == "photo" {
 				photoCount++
@@ -615,12 +618,10 @@ func (s *Server) handleIssuePage(w http.ResponseWriter, r *http.Request) {
 		pageCount++
 	}
 
-	currentQ := 1
-	if parsed, qErr := strconv.Atoi(r.URL.Query().Get("q")); qErr == nil && parsed > 1 {
-		currentQ = parsed
-	}
-	if pageCount > 0 && currentQ > pageCount {
-		currentQ = pageCount
+	// Without one, the issue opens on its cover.
+	currentQ := 0
+	if parsed, qErr := strconv.Atoi(r.URL.Query().Get("q")); qErr == nil && parsed > 0 {
+		currentQ = min(parsed, pageCount)
 	}
 
 	data := IssuePageData{
@@ -631,7 +632,7 @@ func (s *Server) handleIssuePage(w http.ResponseWriter, r *http.Request) {
 		JoinedQuestions:         joinedQuestions,
 		Responses:               responses,
 		CommentCounts:           commentCounts,
-		PeopleCount:             len(people),
+		PeopleCount:             len(authors),
 		AnswerCount:             len(responses),
 		PhotoCount:              photoCount,
 		IssueNumber:             issueNumber,
@@ -651,6 +652,8 @@ func (s *Server) handleIssuePage(w http.ResponseWriter, r *http.Request) {
 		NextIssueOpens:          nextIssueOpens,
 		SuggestMembers:          suggestMembers,
 	}
+
+	data.People, data.Contents = issueCover(&data)
 
 	s.renderPage(w, "issue.html", data)
 }

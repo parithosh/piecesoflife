@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/parithosh/piecesoflife/internal/config"
 	"github.com/parithosh/piecesoflife/internal/email"
@@ -902,7 +903,9 @@ func letterAvatar(name string) string {
 		return "?"
 	}
 
-	return strings.ToUpper(name[:1])
+	first, _ := utf8.DecodeRuneInString(name)
+
+	return strings.ToUpper(string(first))
 }
 
 func questionWord(n int) string {
