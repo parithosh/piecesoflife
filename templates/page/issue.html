@@ -5,7 +5,7 @@
 {{define "content"}}
 <div class="pl-page pl-page--published">
   <section id="issue-root" class="published-issue pl-issue{{if eq .CurrentQ 0}} is-cover{{end}}" data-question-count="{{len .Questions}}"
-           data-seed="{{.Issue.GroupID}} {{.Issue.Year}}-{{.Issue.Month}}">
+           data-month="{{.Issue.Month}}">
     <div class="pl-card pl-card--published">
       {{$pageCount := .PageCount}}
       {{$diaryIdx := .DiaryIdx}}
@@ -671,26 +671,27 @@ colophon.innerHTML =
 colophon.hidden = false;
 </script>
 <script type="module" nonce="{{.CSPNonce}}">
-import { person, sides } from "/static/brocade.mjs?v={{assetVersion}}";
-const { seed } = document.getElementById('issue-root').dataset;
+import { kanjivaram, person } from "/static/brocade.mjs?v={{assetVersion}}";
+const root = document.getElementById('issue-root');
 const pages = document.querySelectorAll('.published-question');
 
 const narrow = matchMedia('(max-width: 960px)'), medium = matchMedia('(max-width: 1240px)');
-const cloths = Array.from(pages, (_, turn) => sides({ seed: `${seed} page ${turn}`, turn }));
+const cloth = kanjivaram(Number(root.dataset.month));
 function dress() {
-    const edge = narrow.matches ? 26 : medium.matches ? 76 : 108;
-    pages.forEach((page, i) => {
-        page.querySelectorAll('.pl-side').forEach(el => el.remove());
-        const side = `<div class="pl-side" aria-hidden="true">${cloths[i].edge(edge)}</div>`;
-        page.insertAdjacentHTML('afterbegin', side + side);
-    });
+    root.querySelectorAll('.pl-side').forEach(el => el.remove());
+    const width = narrow.matches ? 40 : medium.matches ? 88 : 122;
+    const side = () => `<div class="pl-side" aria-hidden="true">${cloth.border(width)}</div>`;
+    // Beside the text one cloth runs down the whole issue; without room for
+    // that, it heads each question.
+    if (narrow.matches) pages.forEach(page => page.insertAdjacentHTML('afterbegin', side()));
+    else root.querySelector('.published-spread')?.insertAdjacentHTML('afterbegin', side() + side());
 }
 // Everyone has a cloth of their own: it trims their boxes and, without a
 // profile picture, frames their initial.
 const weavers = new Map();
 const clothOf = id => weavers.get(id) ?? weavers.set(id, person(Number(id))).get(id);
-document.querySelectorAll('.published-question :is(.pl-answer, .pl-notebook)').forEach((box, key) =>
-    box.insertAdjacentHTML('afterbegin', `<div class="pl-box-band" aria-hidden="true">${clothOf(box.dataset.userId).band(key)}</div>`));
+document.querySelectorAll('.published-question :is(.pl-answer, .pl-notebook)').forEach(box =>
+    box.insertAdjacentHTML('afterbegin', `<div class="pl-box-band" aria-hidden="true">${clothOf(box.dataset.userId).band()}</div>`));
 function dressPeople(root) {
     root.querySelectorAll('[data-crest]:not(:has(svg))').forEach(el => {
         const { crest, ink } = clothOf(el.dataset.crest);
@@ -703,7 +704,7 @@ function dressPeople(root) {
 }
 dressPeople(document);
 document.addEventListener('pol:comments', ev => dressPeople(ev.target));
-pages.forEach((page, i) => page.querySelector('.published-ornament i')?.insertAdjacentHTML('beforeend', cloths[i].buti));
+document.querySelectorAll('.published-ornament i').forEach(el => { el.innerHTML = cloth.buti; });
 [narrow, medium].forEach(q => q.addEventListener('change', dress));
 dress();
 </script>
