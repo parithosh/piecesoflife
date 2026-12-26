@@ -1,7 +1,8 @@
 /**
- * Published issue pagination.
+ * Published issue views.
  *
- * Shows one question at a time, keeps the current question in ?q=N, and wires
+ * An issue opens on its cover (page -1). From there it shows one question at
+ * a time, kept in ?q=N, or everything at once. Wires the contents list,
  * progress segments, dot pager, bottom previous/next cards, and arrow keys.
  */
 
@@ -33,17 +34,18 @@
     let current = clamp(parseQuestionParam() - 1);
 
     function parseQuestionParam() {
-        const q = Number(new URLSearchParams(window.location.search).get('q') || '1');
-        return Number.isFinite(q) && q > 0 ? Math.floor(q) : 1;
+        const q = Number(new URLSearchParams(window.location.search).get('q'));
+        return Number.isFinite(q) && q > 0 ? Math.floor(q) : 0;
     }
 
     function clamp(index) {
-        return Math.max(0, Math.min(index, questions.length - 1));
+        return Math.max(-1, Math.min(index, questions.length - 1));
     }
 
     function questionURL(index) {
         const url = new URL(window.location.href);
-        url.searchParams.set('q', String(index + 1));
+        if (index < 0) url.searchParams.delete('q');
+        else url.searchParams.set('q', String(index + 1));
         return `${url.pathname}${url.search}${url.hash}`;
     }
 
@@ -76,9 +78,12 @@
 
     function scrollToQuestion(index) {
         const section = questions[clamp(index)];
-        if (!section) return;
+        if (!section) {
+            window.scrollTo({ top: 0 });
+            return;
+        }
         section.scrollIntoView({ block: 'start' });
-        section.querySelector('.published-question-title')?.focus?.();
+        section.querySelector('.published-question-title')?.focus?.({ preventScroll: true });
     }
 
     // Photos outside the current question load lazily, so the question being
@@ -89,6 +94,7 @@
 
     function setCurrent(index, opts = {}) {
         current = clamp(index);
+        root.classList.toggle('is-cover', current < 0);
 
         if (mode !== 'scroll') {
             questions.forEach((section, i) => {
@@ -111,7 +117,7 @@
         });
 
         const cur = questions[current];
-        let posLabel = `Question ${current + 1} of ${questions.length}`;
+        let posLabel = `Question ${Math.max(current, 0) + 1} of ${questions.length}`;
         if (cur?.hasAttribute('data-diary-page')) {
             posLabel = `From the notebooks · ${current + 1} of ${questions.length}`;
         } else if (cur?.hasAttribute('data-peoples-choice-page')) {
@@ -123,7 +129,7 @@
             positionLabel.textContent = posLabel;
         }
         if (compactLabel) {
-            compactLabel.textContent = `${current + 1} / ${questions.length}`;
+            compactLabel.textContent = `${Math.max(current, 0) + 1} / ${questions.length}`;
         }
         if (dotPager) {
             dotPager.dataset.currentLabel = posLabel;
@@ -176,13 +182,22 @@
 
     function go(index) {
         setCurrent(index, { push: true });
-        root.scrollIntoView({ block: 'start' });
+        window.scrollTo({ top: 0 });
     }
 
     root.addEventListener('click', ev => {
         const modeBtn = ev.target.closest('[data-read-mode]');
         if (modeBtn) {
+            if (modeBtn.dataset.readMode === mode) return;
+            if (modeBtn.dataset.readMode === 'paged') current = -1;
             applyMode(modeBtn.dataset.readMode);
+            window.scrollTo({ top: 0 });
+            return;
+        }
+
+        if (ev.target.closest('[data-to-cover]')) {
+            ev.preventDefault();
+            go(-1);
             return;
         }
 
@@ -230,7 +245,7 @@
         const editing = active && ['INPUT', 'TEXTAREA', 'SELECT'].includes(active.tagName);
         if (editing || ev.metaKey || ev.ctrlKey || ev.altKey) return;
 
-        if (ev.key === 'ArrowLeft' && current > 0) {
+        if (ev.key === 'ArrowLeft' && current >= 0) {
             ev.preventDefault();
             go(current - 1);
         } else if (ev.key === 'ArrowRight' && current < questions.length - 1) {
@@ -243,10 +258,24 @@
     setCurrent(current, { replace: true });
     if (mode === 'scroll') {
         applyMode('scroll');
-        if (parseQuestionParam() > 1) scrollToQuestion(parseQuestionParam() - 1);
+        if (parseQuestionParam() > 0) scrollToQuestion(parseQuestionParam() - 1);
     } else {
         applyMode('paged');
     }
+
+    // Reading everything at once, the progress follows the scroll: the current
+    // question is the last one whose top has passed the upper third.
+    let ticking = false;
+    window.addEventListener('scroll', () => {
+        if (mode !== 'scroll' || ticking) return;
+        ticking = true;
+        requestAnimationFrame(() => {
+            ticking = false;
+            const line = window.innerHeight / 3;
+            const at = questions.findLastIndex(q => q.getBoundingClientRect().top < line);
+            if (at !== current) setCurrent(at);
+        });
+    }, { passive: true });
 
     // Once what's on screen has loaded, fetch the rest of the issue's photos
     // in the background, as every photo was before lazy loading, so jumping

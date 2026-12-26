@@ -4,37 +4,34 @@
 
 {{define "content"}}
 <div class="pl-page pl-page--published">
-  <section id="issue-root" class="published-issue pl-issue" data-question-count="{{len .Questions}}">
+  <section id="issue-root" class="published-issue pl-issue{{if eq .CurrentQ 0}} is-cover{{end}}" data-question-count="{{len .Questions}}"
+           data-seed="{{.Issue.GroupID}} {{.Issue.Year}}-{{.Issue.Month}}">
     <div class="pl-card pl-card--published">
-      <div class="temple" aria-hidden="true"></div>
-
-      <header class="pl-masthead">
-        <div class="mango" aria-hidden="true"></div>
-        <div class="pl-masthead-inner">
-          <svg class="pl-masthead-emblem" viewBox="0 0 120 120" aria-hidden="true" focusable="false"><use href="#pl-emblem"></use></svg>
-          <p class="pl-eyebrow pl-eyebrow--peacock pl-masthead-eyebrow">Woven &amp; Posted</p>
-          <h1 class="pl-masthead-month">
-            {{if .Issue.Title}}{{.Issue.Title}}{{else}}{{.Issue.OpensAt | formatDate}}{{end}}
-          </h1>
-          <p class="pl-masthead-meta">
-            {{.PeopleCount}} {{if eq .PeopleCount 1}}person{{else}}people{{end}} ·
-            {{.AnswerCount}} answer{{if ne .AnswerCount 1}}s{{end}} ·
-            {{.PhotoCount}} photo{{if ne .PhotoCount 1}}s{{end}}{{if .Issue.PublishedAt}} ·
-            <em>{{.Issue.PublishedAt.Format "Jan 2, 2006"}}</em>{{end}}
-          </p>
-        </div>
-      </header>
-      <div class="zari" aria-hidden="true"></div>
-
       {{$pageCount := .PageCount}}
       {{$diaryIdx := .DiaryIdx}}
       {{$directedIdx := .DirectedIdx}}
       {{$dumpIdx := .DumpIdx}}
 
+      {{$title := .Issue.OpensAt | formatDate}}
+      {{if .Issue.Title}}{{$title = .Issue.Title}}{{end}}
+      <header class="pl-cover">
+        <p class="pl-eyebrow pl-eyebrow--peacock">Issue {{.IssueNumber}}{{if .Issue.PublishedAt}} · Woven &amp; posted {{.Issue.PublishedAt.Format "2 Jan"}}{{end}}</p>
+        <h1 class="pl-cover-title">{{$title}}</h1>
+        {{if .People}}
+        <p class="pl-cover-names">With {{$last := sub (len .People) 1}}{{range $i, $p := .People}}{{if $i}}{{if eq $i $last}} and {{else}}, {{end}}{{end}}{{$p.Name}}{{end}}</p>
+        {{end}}
+        <p class="pl-cover-tally">
+          {{.AnswerCount}} answer{{if ne .AnswerCount 1}}s{{end}}{{if .PhotoCount}} · {{.PhotoCount}} photo{{if ne .PhotoCount 1}}s{{end}}{{end}}
+        </p>
+      </header>
+
       {{if gt $pageCount 0}}
       <div class="published-issue-strip">
+        <a href="{{printf "/issues/%d/%02d" .Issue.Year .Issue.Month}}" class="published-back" data-to-cover>
+          <span aria-hidden="true">←</span> {{$title}}
+        </a>
         <div class="published-mode-toggle" role="group" aria-label="Reading mode" hidden data-mode-toggle>
-          <button type="button" data-read-mode="paged" class="is-active" aria-pressed="true">One at a time</button>
+          <button type="button" data-read-mode="paged" class="is-active" aria-pressed="true">Summary</button>
           <button type="button" data-read-mode="scroll" aria-pressed="false">All at once</button>
         </div>
         <div class="published-strip-progress" aria-label="Issue progress">
@@ -74,14 +71,29 @@
       </div>
       {{end}}
 
+      {{if gt $pageCount 0}}
+      {{/* not <nav>: app.css styles every nav as the site bar */}}
+      <div class="pl-contents" role="navigation" aria-label="In this issue">
+        <ol>
+          {{range $i, $row := .Contents}}
+          <li><a href="?q={{add $i 1}}" data-question-target="{{$i}}">
+            <span class="pl-contents-num" aria-hidden="true">{{add $i 1}}</span>
+            <span class="pl-contents-title">{{$row.Title}}</span>
+            <span class="pl-contents-people">
+              {{range $j, $p := $row.People}}{{if lt $j 5}}<span class="pl-contents-ava" title="{{$p.Name}}"{{if not $p.AvatarURL}} data-crest="{{$p.ID}}"{{end}}>{{if $p.AvatarURL}}<img src="{{$p.AvatarURL}}" alt="{{$p.Name}}">{{else}}{{letterAvatar $p.Name}}{{end}}</span>{{end}}{{end}}{{if gt (len $row.People) 5}}<span class="pl-contents-more">+{{sub (len $row.People) 5}}</span>{{end}}
+            </span>
+          </a></li>
+          {{end}}
+        </ol>
+      </div>
+      {{end}}
+
       {{if eq $pageCount 0}}
       <div class="published-empty">
         <p>No questions were added to this issue.</p>
       </div>
       {{else}}
       <div class="published-spread">
-        <div class="mango published-spread-motif" aria-hidden="true"></div>
-
         {{range $idx, $q := .Questions}}
         {{$qNum := add $idx 1}}
         <section class="published-question"
@@ -106,7 +118,7 @@
                            data-question-id="{{$q.ID}}"
                            data-created-at="{{.Response.CreatedAt.Format "2006-01-02T15:04:05Z"}}">
                     <div class="pl-answer-head">
-                      <span class="avatar avatar--sm pl-answer-ava">
+                      <span class="avatar avatar--sm pl-answer-ava"{{if not .User.AvatarURL}} data-crest="{{.User.ID}}"{{end}}>
                         {{if .User.AvatarURL}}<img src="{{.User.AvatarURL}}" alt="">{{else}}{{letterAvatar .User.Name}}{{end}}
                       </span>
                       <strong class="pl-answer-name">{{.User.Name}}</strong>
@@ -209,12 +221,9 @@
             shared exactly as its owner chose to weave it in.</p>
 
             {{range $gi, $g := .DiaryGroups}}
-            {{if gt $gi 0}}
-            <svg class="ikat ikat--mini pl-notebook-divider" viewBox="0 0 336 52" preserveAspectRatio="none" aria-hidden="true" focusable="false"><rect width="100%" height="100%" fill="url(#pl-ikat)"></rect></svg>
-            {{end}}
-            <section class="pl-notebook" aria-label="From {{$g.UserName}}'s notebook">
+            <section class="pl-notebook" data-user-id="{{$g.UserID}}" data-user-name="{{$g.UserName}}" aria-label="From {{$g.UserName}}'s notebook">
               <div class="pl-notebook-head">
-                <span class="avatar avatar--sm pl-answer-ava">
+                <span class="avatar avatar--sm pl-answer-ava"{{if not $g.UserAvatarURL}} data-crest="{{$g.UserID}}"{{end}}>
                   {{if $g.UserAvatarURL}}<img src="{{$g.UserAvatarURL}}" alt="">{{else}}{{letterAvatar $g.UserName}}{{end}}
                 </span>
                 <strong class="pl-answer-name">From {{$g.UserName}}'s notebook</strong>
@@ -340,7 +349,7 @@
                              data-question-id="{{$dq.ID}}"
                              data-created-at="{{.Response.CreatedAt.Format "2006-01-02T15:04:05Z"}}">
                       <div class="pl-answer-head">
-                        <span class="avatar avatar--sm pl-answer-ava">
+                        <span class="avatar avatar--sm pl-answer-ava"{{if not .User.AvatarURL}} data-crest="{{.User.ID}}"{{end}}>
                           {{if .User.AvatarURL}}<img src="{{.User.AvatarURL}}" alt="">{{else}}{{letterAvatar .User.Name}}{{end}}
                         </span>
                         <strong class="pl-answer-name">{{.User.Name}}</strong>
@@ -442,7 +451,7 @@
             {{range .DumpGroups}}
             <section class="pl-dump-group" aria-label="Dump from {{.UserName}}">
               <div class="pl-dump-group-head">
-                <span class="avatar avatar--sm pl-answer-ava">
+                <span class="avatar avatar--sm pl-answer-ava"{{if not .UserAvatarURL}} data-crest="{{.UserID}}"{{end}}>
                   {{if .UserAvatarURL}}<img src="{{.UserAvatarURL}}" alt="">{{else}}{{letterAvatar .UserName}}{{end}}
                 </span>
                 <strong class="pl-answer-name">{{.UserName}}</strong>
@@ -509,7 +518,7 @@
       </div>
 
       <footer class="published-pager" aria-label="Question navigation">
-        {{$isFirst := eq .CurrentQIdx 0}}
+        {{$isFirst := le .CurrentQIdx 0}}
         {{$isLast := eq .CurrentQ $pageCount}}
         {{$prevTitle := ""}}
         {{if not $isFirst}}
@@ -639,8 +648,8 @@
 {{define "scripts"}}
 <script nonce="{{.CSPNonce}}">
 // Who's reading — social.js shows edit affordances on this member's own
-// comments.
-{{if .User}}window.POLUserID = {{.User.ID}};{{end}}
+// comments, and their medallion beside the composer.
+{{if .User}}window.POLUser = { id: {{.User.ID}}, name: {{.User.Name}}, avatar: {{if .User.AvatarURL}}{{.User.AvatarURL}}{{else}}""{{end}} };{{end}}
 // GIF search in comment composers; absent when GIPHY_API_KEY is unset.
 {{with giphyKey}}window.POLGiphyKey = {{.}};{{end}}
 </script>
@@ -660,5 +669,42 @@ colophon.innerHTML =
     // Wider than any screen: the card clips it, so the hatching runs off the edge.
     `<div class="pl-colophon-strip">${strip({ text: tally, width: 2600 })}</div>`;
 colophon.hidden = false;
+</script>
+<script type="module" nonce="{{.CSPNonce}}">
+import { person, sides } from "/static/brocade.mjs?v={{assetVersion}}";
+const { seed } = document.getElementById('issue-root').dataset;
+const pages = document.querySelectorAll('.published-question');
+
+const narrow = matchMedia('(max-width: 960px)'), medium = matchMedia('(max-width: 1240px)');
+const cloths = Array.from(pages, (_, turn) => sides({ seed: `${seed} page ${turn}`, turn }));
+function dress() {
+    const edge = narrow.matches ? 26 : medium.matches ? 76 : 108;
+    pages.forEach((page, i) => {
+        page.querySelectorAll('.pl-side').forEach(el => el.remove());
+        const side = `<div class="pl-side" aria-hidden="true">${cloths[i].edge(edge)}</div>`;
+        page.insertAdjacentHTML('afterbegin', side + side);
+    });
+}
+// Everyone has a cloth of their own: it trims their boxes and, without a
+// profile picture, frames their initial.
+const weavers = new Map();
+const clothOf = id => weavers.get(id) ?? weavers.set(id, person(Number(id))).get(id);
+document.querySelectorAll('.published-question :is(.pl-answer, .pl-notebook)').forEach((box, key) =>
+    box.insertAdjacentHTML('afterbegin', `<div class="pl-box-band" aria-hidden="true">${clothOf(box.dataset.userId).band(key)}</div>`));
+function dressPeople(root) {
+    root.querySelectorAll('[data-crest]:not(:has(svg))').forEach(el => {
+        const { crest, ink } = clothOf(el.dataset.crest);
+        el.style.setProperty('--crest-ink', ink);
+        el.innerHTML = `${crest}<span>${el.innerHTML.trim()}</span>`;
+    });
+    // Replies hang from a stitch in the colour of whoever started the thread.
+    root.querySelectorAll('.comment-list > .comment-item').forEach(el =>
+        el.style.setProperty('--stitch', clothOf(el.dataset.authorId).tone));
+}
+dressPeople(document);
+document.addEventListener('pol:comments', ev => dressPeople(ev.target));
+pages.forEach((page, i) => page.querySelector('.published-ornament i')?.insertAdjacentHTML('beforeend', cloths[i].buti));
+[narrow, medium].forEach(q => q.addEventListener('change', dress));
+dress();
 </script>
 {{end}}

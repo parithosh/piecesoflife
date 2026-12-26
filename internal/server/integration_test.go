@@ -570,14 +570,14 @@ func TestIssuePageQuestionClamping(t *testing.T) {
 			want: "Question 3 of 3",
 		},
 		{
-			name: "zero falls back to first question",
+			name: "zero falls back to the cover",
 			q:    "0",
-			want: "Question 1 of 3",
+			want: `pl-issue is-cover"`,
 		},
 		{
-			name: "garbage falls back to first question",
+			name: "garbage falls back to the cover",
 			q:    "banana",
-			want: "Question 1 of 3",
+			want: `pl-issue is-cover"`,
 		},
 		{
 			name: "in-range value is honored",
@@ -597,6 +597,40 @@ func TestIssuePageQuestionClamping(t *testing.T) {
 			assert.Contains(t, rr.Body.String(), tt.want)
 		})
 	}
+}
+
+// TestIssueSummaryLeavesOutBlankAnswers verifies the summary lists who
+// answered each question, but nobody who sent a blank answer: that would
+// point out who skipped it.
+func TestIssueSummaryLeavesOutBlankAnswers(t *testing.T) {
+	env := newIntegrationEnv(t)
+	ctx := context.Background()
+
+	wrote := env.createUser(t, "Grace", "grace@example.com")
+	blank := env.createUser(t, "Mallory", "mallory@example.com")
+	issueID, questionIDs := env.seedIssue(t, "collecting", 5, 2026, 1)
+
+	for id, text := range map[int64]string{wrote.ID: "A tomato", blank.ID: "  "} {
+		respID, err := env.store.CreateResponse(ctx, id, questionIDs[0])
+		require.NoError(t, err)
+		_, err = env.store.CreateBlock(ctx, respID, "text", &text, nil, nil, nil, 0)
+		require.NoError(t, err)
+		require.NoError(t, env.store.SubmitResponse(ctx, respID))
+	}
+	require.NoError(t, env.store.PublishIssue(ctx, issueID))
+
+	req := httptest.NewRequest(http.MethodGet, "/issues/2026/5", nil)
+	req.AddCookie(env.sessionCookie(t, wrote.ID))
+	rr := env.do(t, req)
+	require.Equal(t, http.StatusOK, rr.Code)
+
+	_, rest, found := strings.Cut(rr.Body.String(), `class="pl-cover"`)
+	require.True(t, found, "issue opens on its summary")
+	summary, _, found := strings.Cut(rest, `class="published-spread"`)
+	require.True(t, found, "summary comes before the questions")
+	assert.Contains(t, summary, "With Grace<")
+	assert.Contains(t, summary, `title="Grace"`)
+	assert.NotContains(t, summary, "Mallory")
 }
 
 // TestIssuePageNumbersEditions verifies the colophon's issue number: a place

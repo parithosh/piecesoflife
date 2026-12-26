@@ -1081,20 +1081,6 @@ input.pl-field::placeholder,
     margin: 0;
 }
 
-.pl-masthead {
-    position: relative;
-    overflow: hidden;
-    padding: 32px 36px 22px;
-    text-align: center;
-}
-.pl-masthead > .mango { position: absolute; inset: 0; opacity: 0.3; }
-.pl-masthead-inner { position: relative; }
-.pl-masthead-emblem { width: 76px; height: 76px; border-radius: 13px; display: block; overflow: hidden; margin: 0 auto 14px; }
-.pl-masthead-eyebrow { letter-spacing: 0.28em; margin: 0 0 6px; }
-.pl-masthead-month { font-family: var(--font-display); font-weight: 400; font-size: 62px; line-height: 0.9; color: var(--ink); margin: 0; }
-.pl-masthead-meta { font-family: var(--font-read); font-size: 16px; color: var(--ink-soft); margin: 10px 0 0; }
-.pl-masthead-meta em { font-style: italic; }
-
 .pl-article { padding: 30px 48px 38px; max-width: 680px; margin: 0 auto; }
 .pl-article-prompt { font-family: var(--font-display); font-weight: 400; font-size: 28px; line-height: 1.22; color: var(--rani); text-align: center; margin: 0 0 24px; }
 .pl-issue .question-section + .question-section { margin-top: 38px; padding-top: 34px; border-top: 1px solid var(--line); }
@@ -1123,9 +1109,6 @@ input.pl-field::placeholder,
 }
 .pl-answer-ava img { width: 100%; height: 100%; object-fit: cover; }
 .pl-answer-name { font-family: var(--font-ui); font-weight: 700; font-size: 13px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--rani); }
-/* alternate rani/peacock per answer within a prompt group */
-.question-responses > .response-article:nth-of-type(even) .pl-answer-ava { background: var(--peacock); color: var(--on-peacock); }
-.question-responses > .response-article:nth-of-type(even) .pl-answer-name { color: var(--peacock); }
 
 /* view toolbar — restyled to Pallu chips */
 .pl-issue .view-toolbar {
@@ -1515,7 +1498,6 @@ input.pl-field::placeholder,
     .pl-submitbar .pl-submitbar-actions .pl-btn { flex: 1; }
 
     /* reading view scales down */
-    .pl-masthead-month { font-size: 32px; }
     .pl-article { padding: 22px 18px 26px; }
     .pl-answer-text { font-size: 16px; }
 
@@ -1587,6 +1569,7 @@ input.pl-field::placeholder,
     border-top: 0;
     border-radius: 0 0 var(--pl-radius) var(--pl-radius);
     box-shadow: none;
+    overflow: clip; /* hidden would stop the strip and pager from sticking */
 }
 
 .published-issue-strip {
@@ -1597,7 +1580,10 @@ input.pl-field::placeholder,
     min-height: 64px;
     padding: 12px max(34px, calc((100vw - 1160px) / 2 + 34px));
     background: var(--strip);
-    border-bottom: 1px solid var(--line);
+    border-block: 1px solid var(--line);
+    position: sticky;
+    top: 63px;
+    z-index: 20;
 }
 
 .published-strip-progress {
@@ -1649,11 +1635,7 @@ input.pl-field::placeholder,
 /* scroll ("all at once") mode — stacked spreads, no pager */
 .published-issue.is-scroll .published-pager { display: none; }
 
-.published-issue.is-scroll .published-question + .published-question {
-    margin-top: 58px;
-    padding-top: 52px;
-    border-top: 1px solid var(--line);
-}
+.published-issue.is-scroll .published-question + .published-question { border-top: 3px solid var(--zari); }
 
 .published-progress-segments {
     display: flex;
@@ -1685,26 +1667,23 @@ input.pl-field::placeholder,
 
 .published-spread {
     position: relative;
-    min-height: 420px;
-    overflow: hidden;
-    padding: 62px 36px 52px;
 }
 
-.published-spread-motif {
-    position: absolute;
-    top: 8px;
-    left: 28px;
-    width: 260px;
-    height: 370px;
-    opacity: 0.16;
+/* Full width, so its woven sides (.pl-side) reach the edges of the page. */
+.published-question {
+    position: relative;
+    min-height: 480px;
+    padding: 62px 36px 72px;
+    overflow: hidden;
 }
+
 
 .published-question[hidden] { display: none; }
 
 .published-question-inner {
     position: relative;
     z-index: 1;
-    max-width: 620px;
+    max-width: 680px;
     margin: 0 auto;
 }
 
@@ -1869,48 +1848,58 @@ input.pl-field::placeholder,
     display: block;
 }
 
-.published-issue .response-block,
-.published-issue .pl-answer {
+/* Everyone answers in a box of their own, trimmed with their own cloth. */
+.published-issue :is(.pl-answer, .pl-notebook) {
     margin: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
+    padding: 0 30px 26px;
+    border: 1px solid var(--line);
+    border-radius: var(--pl-radius);
+    background: var(--ivory-2);
+    box-shadow: 6px 6px 0 rgba(var(--rani-rgb), 0.07);
+    overflow: hidden;
 }
 
-.published-issue .pl-answer + .pl-answer {
-    margin-top: 34px;
-    padding-top: 34px;
-    border-top: 1px solid var(--line);
-}
+.published-issue :is(.pl-answer + .pl-answer, .pl-notebook + .pl-notebook) { margin-top: 28px; }
+
+.pl-box-band { height: 22px; margin: 0 -30px 22px; }
+.pl-box-band svg { display: block; width: 100%; height: 100%; max-width: none; }
 
 .published-issue .pl-answer-head {
     display: flex;
     align-items: center;
     gap: 14px;
-    margin: 0 0 24px;
+    margin: 0 0 18px;
 }
 
 .published-issue .pl-answer-ava {
-    width: 38px;
-    height: 38px;
+    width: 54px;
+    height: 54px;
     border-radius: 50%;
     font: 700 16px var(--font-ui);
     background: var(--peacock);
     color: var(--ivory);
 }
 
-.published-issue .pl-answer.is-self .pl-answer-ava {
-    background: var(--rani);
+/* No profile picture: the initial in a woven medallion (brocade.mjs). */
+.published-issue [data-crest]:has(svg) {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
 }
+[data-crest] > :is(svg, span) { grid-area: 1 / 1; }
+[data-crest] > svg { display: block; width: 100%; height: 100%; }
+[data-crest] > span { font: 400 25px/1 var(--font-display); color: var(--crest-ink); }
+.pl-contents-ava > span { font-size: 15px; }
 
 .published-issue .pl-answer-name {
-    font-family: var(--font-ui);
-    font-weight: 700;
-    font-size: 14px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--ink);
+    font: 400 23px/1.2 var(--font-display);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--rani);
 }
 
 .published-issue .pl-answer-text {
@@ -2025,9 +2014,10 @@ input.pl-field::placeholder,
 }
 
 .published-issue .comments-section {
-    margin-top: 26px;
-    padding: 0;
+    margin-top: 22px;
+    padding: 16px 0 0;
     border: 0;
+    border-top: 1px solid var(--line);
 }
 
 .published-issue .comment-toggle {
@@ -2035,26 +2025,20 @@ input.pl-field::placeholder,
     align-items: center;
     gap: 5px;
     min-height: 30px;
+    margin-bottom: 12px;
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--muted);
-    font-family: var(--font-ui);
-    font-weight: 600;
-    font-size: 13px;
+    color: var(--peacock);
+    font: 600 13px var(--font-ui);
     cursor: pointer;
 }
 
-.published-issue .comment-toggle[aria-expanded="true"],
-.published-issue .comment-toggle.has-comments {
-    color: var(--peacock);
-}
+/* Nothing to collapse yet: the composer speaks for itself. */
+.published-issue .comments-panel[data-comment-count="0"] .comment-toggle { display: none; }
 
-.published-issue .comment-thread {
-    margin-top: 14px;
-    padding-left: 16px;
-    border-left: 2px solid var(--line);
-}
+/* --ava is the size of the medallions, which set the indent of a thread. */
+.published-issue .comment-thread { --ava: 34px; --gap: 12px; }
 
 .published-issue .comment-list {
     list-style: none;
@@ -2062,141 +2046,138 @@ input.pl-field::placeholder,
     margin: 0;
 }
 
-.published-issue .comment-item {
-    margin: 0 0 13px;
+.published-issue :is(.comment-item, .comment-main-form) {
+    position: relative;
+    display: grid;
+    grid-template-columns: var(--ava) minmax(0, 1fr);
+    column-gap: var(--gap);
+    margin: 0;
     padding: 0;
     background: transparent;
     border: 0;
 }
+.published-issue .comment-item { margin-bottom: 20px; }
+.published-issue :is(.comment-item, .comment-main-form) > * { grid-column: 2; }
+.published-issue .comment-item > .comment-ava { grid-area: 1 / 1 / span 2; }
+.published-issue .comment-main-form > .comment-ava { grid-area: 1 / 1; margin-top: 4px; }
+
+.published-issue .comment-ava { width: var(--ava); height: var(--ava); }
+.comment-ava img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.comment-ava[data-crest] > span { font-size: calc(var(--ava) * 0.46); }
 
 .published-issue .comment-meta {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: 6px;
-    font-family: var(--font-ui);
-    font-size: 12px;
-    line-height: 1.2;
-    color: var(--muted);
+    gap: 0 8px;
+    font: 400 13px/1.2 var(--font-ui);
+    color: var(--ink-soft);
 }
-
-.published-issue .comment-meta strong {
-    color: var(--rani);
-    font-weight: 700;
-}
+.published-issue .comment-meta strong { font: 400 17px/1.2 var(--font-display); color: var(--rani); }
 
 .published-issue .comment-body {
-    margin-top: 4px;
-    font-family: var(--font-read);
-    font-size: 15px;
-    line-height: 1.5;
+    margin-top: 2px;
+    font: 400 17px/1.5 var(--font-read);
     color: var(--ink);
+    overflow-wrap: anywhere;
 }
-
-.published-issue .comment-body p {
-    margin: 0 0 0.5em;
-}
-
-.published-issue .comment-body p:last-child {
-    margin-bottom: 0;
-}
+.published-issue .comment-body p { margin: 0 0 0.5em; }
+.published-issue .comment-body p:last-child { margin-bottom: 0; }
 
 .published-issue .comment-load-error {
+    display: block;
     color: var(--ink-soft);
-    font-family: var(--font-read);
-    font-size: 14px;
-    font-style: italic;
+    font: italic 400 15px/1.5 var(--font-read);
 }
 
-/* one-level threaded replies */
-.published-issue .comment-replies {
-    list-style: none;
-    margin: 10px 0 0;
-    padding: 0 0 0 14px;
-    border-left: 2px solid var(--line);
-}
+.comment-tools { display: flex; gap: 16px; }
+.comment-item:has(> .comment-edit-form) > .comment-tools { display: none; }
 
 .published-issue .comment-reply-btn {
-    display: inline-flex;
-    align-items: center;
-    min-height: 26px;
-    margin-top: 2px;
+    min-height: 28px;
     padding: 0;
     border: 0;
     background: transparent;
-    color: var(--muted);
-    font-family: var(--font-ui);
-    font-weight: 600;
-    font-size: 11px;
-    letter-spacing: 0.04em;
-    cursor: pointer;
-}
-
-.published-issue .comment-reply-btn:hover,
-.published-issue .comment-reply-btn:focus-visible {
-    color: var(--peacock);
-}
-
-.published-issue .comment-reply-form {
-    margin: 8px 0 12px;
-}
-
-.published-issue .comment-reply-cancel,
-.published-issue .comment-edit-cancel {
-    min-height: 34px;
-    margin-right: 6px;
-    padding: 6px 10px;
-    border: 1px solid var(--line);
-    border-radius: 4px;
-    background: transparent;
     color: var(--ink-soft);
-    font-family: var(--font-ui);
-    font-weight: 600;
-    font-size: 12px;
+    font: 600 13px var(--font-ui);
     cursor: pointer;
 }
+.published-issue .comment-reply-btn:hover,
+.published-issue .comment-reply-btn:focus-visible { color: var(--peacock); }
 
-.published-issue .comment-reply-cancel:hover,
-.published-issue .comment-edit-cancel:hover {
-    border-color: var(--ink-soft);
+/* One level of replies, tied to what they answer by a running stitch in the
+ * first speaker's colour (--stitch). The stitch leaves their medallion,
+ * runs down beside the replies, and turns in to each one. */
+.published-issue .comment-replies {
+    /* from a reply's left edge back to the middle of the parent's medallion */
+    --reach: calc(var(--ava) / 2 + var(--gap) + 1px);
+    grid-row: 9;
+    list-style: none;
+    margin: 14px 0 0;
+    padding: 0;
+    border: 0;
+}
+.published-issue .comment-replies > .comment-item {
+    --ava: var(--ava-reply, 28px);
+    margin-bottom: 14px;
+}
+.published-issue .comment-replies > .comment-item:last-child { margin-bottom: 0; }
+
+.published-issue .comment-item:has(> .comment-replies)::before {
+    content: "";
+    grid-area: 1 / 1 / 9 / 2;
+    justify-self: center;
+    width: 2px;
+    margin-top: calc(var(--ava) + 5px);
+    background: repeating-linear-gradient(var(--stitch, var(--line)) 0 7px, transparent 7px 12px);
+}
+.published-issue .comment-replies > .comment-item::before {
+    content: "";
+    position: absolute;
+    top: -14px;
+    left: calc(-1 * var(--reach));
+    width: calc(var(--reach) - 7px);
+    height: 28px;
+    border: 2px dashed var(--stitch, var(--line));
+    border-width: 0 0 2px 2px;
+    border-bottom-left-radius: 12px;
+}
+.published-issue .comment-replies > .comment-item:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 10px;
+    bottom: -4px;
+    left: calc(-1 * var(--reach));
+    width: 2px;
+    background: repeating-linear-gradient(var(--stitch, var(--line)) 0 7px, transparent 7px 12px);
 }
 
-.published-issue .comment-form {
-    margin-top: 8px;
-}
+.published-issue :is(.comment-reply-form, .comment-edit-form) { margin: 8px 0 12px; }
 
 /* The composer types in the same upright Newsreader the posted comment
- * renders in — only the placeholder keeps the italic invitation. */
+ * renders in; only the placeholder keeps the italic invitation. */
 .published-issue .comment-body-input {
     width: 100%;
-    min-height: 34px;
-    resize: vertical;
-    padding: 5px 0 6px;
-    border: 0;
-    border-bottom: 1px solid var(--line);
-    border-radius: 0;
-    background: transparent;
+    min-height: 42px;
+    resize: none;
+    padding: 8px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--pl-radius);
+    background: var(--ivory);
     color: var(--ink);
-    font-family: var(--font-read);
-    font-size: 15px;
-    line-height: 1.45;
+    font: 400 16px/1.45 var(--font-read);
 }
+.published-issue .comment-body-input::placeholder { font-style: italic; }
 
-.published-issue .comment-body-input::placeholder {
-    font-style: italic;
-}
-
-/* Expand while the form is focused OR holds text — keying growth off
+/* Expand while the form is focused OR holds text: keying growth off
  * textarea :focus alone made the composer collapse on blur mid-click,
  * moving the Post/Reply button out from under the cursor. */
 .published-issue .comment-form:focus-within .comment-body-input,
 .published-issue .comment-form.has-content .comment-body-input {
     min-height: 88px;
+    resize: vertical;
 }
-
-.published-issue .comment-body-input:focus {
-    outline: none;
-    border-bottom-color: var(--rani);
-}
+.published-issue .comment-body-input:focus { outline: none; border-color: var(--rani); }
 
 .published-issue .comment-form-actions {
     display: none;
@@ -2205,21 +2186,11 @@ input.pl-field::placeholder,
     gap: 10px;
     margin-top: 10px;
 }
-
 .published-issue .comment-form:focus-within .comment-form-actions,
-.published-issue .comment-form.has-content .comment-form-actions {
-    display: flex;
-}
+.published-issue .comment-form.has-content .comment-form-actions { display: flex; }
 
-.published-issue .comment-status {
-    color: var(--ink-soft);
-    font-family: var(--font-ui);
-    font-size: 12px;
-}
-
-.published-issue .comment-status[data-state="error"] {
-    color: var(--sindoor);
-}
+.published-issue .comment-status { color: var(--ink-soft); font: 400 12px var(--font-ui); }
+.published-issue .comment-status[data-state="error"] { color: var(--sindoor); }
 
 .published-issue .comment-form button {
     min-height: 34px;
@@ -2228,16 +2199,17 @@ input.pl-field::placeholder,
     border-radius: 4px;
     background: var(--rani);
     color: var(--ivory);
-    font-family: var(--font-ui);
-    font-weight: 700;
-    font-size: 12px;
+    font: 700 12px var(--font-ui);
     cursor: pointer;
 }
-
-.published-issue .comment-form button:disabled {
-    cursor: default;
-    opacity: 0.45;
+.published-issue .comment-form button:disabled { cursor: default; opacity: 0.45; }
+.published-issue .comment-form :is(.comment-reply-cancel, .comment-edit-cancel) {
+    margin-right: 6px;
+    border-color: var(--line);
+    background: transparent;
+    color: var(--ink-soft);
 }
+.published-issue .comment-form :is(.comment-reply-cancel, .comment-edit-cancel):hover { border-color: var(--ink-soft); }
 
 /* GIFs in comments (only when the server has a GIPHY key). The picker's
  * buttons opt out of the filled composer-button look above, hover
@@ -2522,18 +2494,13 @@ input.pl-field::placeholder,
     }
 
     .published-issue-strip {
-        align-items: flex-start;
-        min-height: 104px;
-        padding: 20px 18px;
-        flex-wrap: wrap;
+        top: 56px;
+        min-height: 60px;
+        padding: 8px 18px;
+        gap: 14px;
     }
 
-    .published-mode-toggle {
-        order: 3;
-        width: 100%;
-    }
-
-    .published-mode-toggle button { flex: 1; min-height: 44px; }
+    .published-mode-toggle button { min-height: 44px; }
 
     .published-strip-progress {
         align-items: flex-end;
@@ -2560,15 +2527,11 @@ input.pl-field::placeholder,
 
     .published-spread {
         min-height: auto;
-        padding: 52px 24px 42px;
     }
 
-    .published-spread-motif {
-        top: 10px;
-        left: -12px;
-        width: 190px;
-        height: 310px;
-        opacity: 0.13;
+    .published-question {
+        min-height: auto;
+        padding: 72px 14px 48px;
     }
 
     .published-question-kicker {
@@ -2588,9 +2551,8 @@ input.pl-field::placeholder,
     .pl-collage-item { margin-bottom: 16px; padding: 7px 7px 9px; }
     .pl-collage-reel { grid-template-columns: 1fr; }
 
-    .published-issue .pl-answer-head {
-        margin-bottom: 18px;
-    }
+    .published-issue :is(.pl-answer, .pl-notebook) { padding: 0 18px 20px; }
+    .pl-box-band { margin: 0 -18px 18px; }
 
     .published-issue .pl-answer-text {
         font-size: 17px;
@@ -4038,9 +4000,6 @@ nav.pl-nav .pl-nav-loops-menu a.pl-nav-loop:hover { background: var(--strip); co
     margin: 26px 0 20px;
 }
 
-.pl-notebook { margin-top: 46px; }
-.pl-notebook:first-of-type { margin-top: 0; }
-
 .pl-notebook-head {
     display: flex;
     align-items: center;
@@ -4092,8 +4051,6 @@ nav.pl-nav .pl-nav-loops-menu a.pl-nav-loop:hover { background: var(--strip); co
 .pl-nb-text p { margin: 0 0 0.9em; white-space: pre-wrap; }
 .pl-nb-text p:last-child { margin-bottom: 0; }
 
-
-.pl-notebook-divider { margin: 48px auto 0; }
 
 /* matted print — the dump collage treatment, one photo at a time */
 .pl-print {
@@ -4518,22 +4475,19 @@ nav.pl-nav .pl-nav-loops-menu a.pl-nav-loop:hover { background: var(--strip); co
     text-align: left;
 }
 
-.pl-collage-item .comment-thread,
-.pl-collage-video .comment-thread {
-    padding-left: 10px;
-}
+/* a print is narrow: smaller medallions, and none beside the composer */
+.published-issue .pl-collage-comments .comment-thread { --ava: 24px; --ava-reply: 20px; --gap: 8px; }
+.published-issue .pl-collage-comments .comment-main-form { display: block; }
+.pl-collage-comments .comment-main-form > .comment-ava { display: none; }
+.published-issue .pl-collage-comments :is(.comment-body, .comment-body-input) { font-size: 15px; }
 
 /* comment threads under each published notebook block — kept quiet so the
  * spread still reads as prose first, conversation second */
 .pl-nb-block + .pl-nb-block { margin-top: 14px; }
 
 .pl-nb-block-comments {
-    margin: 4px 0 0;
+    margin: 14px 0 0;
     text-align: left;
-}
-
-.pl-nb-block-comments .comment-thread {
-    padding-left: 10px;
 }
 
 /* ================================================================== *
@@ -4545,30 +4499,29 @@ nav.pl-nav .pl-nav-loops-menu a.pl-nav-loop:hover { background: var(--strip); co
  * data-circle-photo / data-banner, and style the Appearance editor.
  * ================================================================== */
 
-/* the circle photo takes the woven emblem's place (nav + masthead) */
-[data-circle-photo] :is(.pl-nav-logo, .pl-masthead-emblem) {
+/* the circle photo takes the woven emblem's place in the nav */
+[data-circle-photo] .pl-nav-logo {
     background: var(--circle-photo) var(--circle-photo-pos, 50% 50%) / cover no-repeat;
     border-radius: 50%;
     box-shadow: 0 0 0 2px var(--marigold);
 }
-[data-circle-photo] :is(.pl-nav-logo, .pl-masthead-emblem) use { display: none; }
-[data-circle-photo] .pl-masthead-emblem { box-shadow: 0 0 0 3px var(--marigold), 0 0 0 7px rgba(var(--marigold-rgb), 0.28); }
+[data-circle-photo] .pl-nav-logo use { display: none; }
 
-/* the banner sits behind the masthead and the "Open now" panel, multiplied
+/* the banner sits behind the issue cover and the "Open now" panel, multiplied
  * onto the main colour: multiply can only darken, so every pixel of the
  * result is at most as light as --rani and the titles on it keep at least
  * the on-rani/marigold-on-rani contrast the theme engine guarantees — no
  * photo, however bright, can wash them out. */
-[data-banner] :is(.pl-masthead, .pl-current) {
+[data-banner] :is(.pl-cover, .pl-current) {
     background: var(--banner) var(--banner-pos, 50% 50%) / cover no-repeat, var(--rani);
     background-blend-mode: multiply;
 }
-[data-banner] :is(.pl-masthead, .pl-current) > .mango { display: none; }
-[data-banner] :is(.pl-masthead-month, .pl-masthead-meta) {
+[data-banner] .pl-current > .mango { display: none; }
+[data-banner] .pl-cover :is(.pl-cover-title, .pl-cover-names, .pl-cover-tally) {
     color: var(--on-rani);
     text-shadow: 0 1px 14px rgba(var(--rani-rgb), 0.7);
 }
-[data-banner] .pl-masthead-eyebrow { color: var(--marigold); }
+[data-banner] .pl-cover .pl-eyebrow { color: var(--marigold); }
 
 /* one circle's colour/photo outside its own pages: switcher + /loops */
 .pl-nav-loop .pl-nav-loop-dot[style] { background: var(--loop-main); }
@@ -4950,10 +4903,7 @@ nav.pl-nav .pl-nav-loops-menu a.pl-nav-loop:hover { background: var(--strip); co
     color: var(--ink);
     margin: 0;
 }
-.pl-peoples-item .pl-answer {
-    margin-top: 14px;
-    padding-top: 14px;
-}
+.pl-peoples-item .pl-answer { margin-top: 18px; }
 
 
 /* === Hot-seat questions answered together =========================== *
@@ -5118,4 +5068,117 @@ button.pl-q-together-link { box-shadow: none; }
 
 @media (max-width: 760px) {
     .pl-colophon { padding: 22px 24px; }
+}
+
+/* ================================================================== *
+ * Issue cover — how a published issue opens
+ * ------------------------------------------------------------------
+ * .is-cover shows the cover and its contents list on their own; .is-scroll
+ * ("all at once") shows them above every page; otherwise one page shows
+ * with a link back to the cover.
+ * ================================================================== */
+.pl-cover { padding: 56px max(34px, calc((100vw - 1160px) / 2 + 34px)) 48px; }
+.pl-cover .pl-eyebrow { margin: 0 0 14px; }
+.pl-cover-title {
+    margin: 0;
+    font: 400 clamp(50px, 6vw, 84px)/0.98 var(--font-display);
+    color: var(--rani);
+    text-wrap: balance;
+    overflow-wrap: break-word;
+}
+.pl-cover-names { margin: 20px 0 0; font: italic 400 21px/1.45 var(--font-read); color: var(--ink); }
+.pl-cover-tally { margin: 6px 0 0; font: 400 15px/1.5 var(--font-ui); color: var(--ink-soft); }
+
+.pl-contents { padding: 26px max(34px, calc((100vw - 1160px) / 2 + 34px)) 48px; }
+.pl-contents ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    columns: 2;
+    column-gap: 56px;
+}
+.pl-contents li { break-inside: avoid; margin: 0; }
+.pl-contents a {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 58px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+    text-decoration: none;
+}
+.pl-contents a:hover .pl-contents-title { color: var(--rani); text-decoration: underline; text-underline-offset: 4px; }
+.pl-contents a:focus-visible { outline: 3px solid var(--marigold); outline-offset: 2px; }
+.pl-contents-num { flex: none; width: 26px; font: 400 20px/1 var(--font-display); color: var(--ink-soft); }
+.pl-contents-title { flex: 1; min-width: 0; font: 400 19px/1.3 var(--font-read); }
+.pl-contents-people { display: flex; align-items: center; flex: none; padding-left: 7px; }
+.pl-contents-ava {
+    width: 34px;
+    height: 34px;
+    margin-left: -3px;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    border: 1.5px solid var(--ivory);
+    border-radius: 50%;
+    background: var(--rani);
+    color: var(--on-rani);
+    font: 700 11px/1 var(--font-ui);
+}
+.pl-contents-ava:nth-child(even) { background: var(--peacock); color: var(--on-peacock); }
+.pl-contents-ava img { width: 100%; height: 100%; object-fit: cover; }
+.pl-contents-more { margin-left: 5px; font: 600 12px/1 var(--font-ui); color: var(--ink-soft); }
+
+.published-back {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    min-height: 44px;
+    font: 400 22px/1.2 var(--font-display);
+    color: var(--rani);
+    text-decoration: none;
+}
+.published-back:hover { color: var(--rani-deep); text-decoration: underline; text-underline-offset: 4px; }
+.published-back:focus-visible { outline: 3px solid var(--marigold); outline-offset: 2px; }
+
+/* what each of the three views leaves out */
+.published-issue:is(.is-cover, .is-scroll) .published-back,
+.published-issue:not(.is-cover, .is-scroll) :is(.pl-cover, .pl-contents, .published-mode-toggle),
+.published-issue.is-cover:not(.is-scroll) :is(.published-spread, .published-pager, .published-strip-progress, .pl-colophon) { display: none; }
+.published-issue.is-scroll .published-question { scroll-margin-top: 150px; }
+
+@media (max-width: 760px) {
+    .pl-cover { padding: 34px 22px 30px; }
+    .pl-cover-names { margin-top: 14px; font-size: 19px; }
+    .pl-contents { padding: 10px 22px 34px; }
+    .pl-contents ol { columns: 1; }
+    .pl-contents-title { font-size: 18px; }
+    .published-back { font-size: 19px; }
+}
+
+/* ------------------------------------------------------------------ *
+ * A question's sides: a woven border down each edge of the page, its own
+ * for every question (brocade.mjs). Where there is no room beside the
+ * text, the border runs across the top instead.
+ * ------------------------------------------------------------------ */
+.pl-side {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 108px;
+    pointer-events: none;
+}
+.pl-side + .pl-side { inset: 0 0 0 auto; transform: scaleX(-1); }
+.pl-side svg { display: block; width: 100%; height: 100%; max-width: none; }
+.published-ornament i:has(svg) { width: 34px; height: 34px; background: none; transform: none; }
+.published-ornament svg { display: block; width: 100%; height: 100%; }
+
+@media (max-width: 1240px) {
+    .pl-side { width: 76px; }
+}
+@media (max-width: 960px) {
+    /* the same border, turned to run left to right */
+    .pl-side { inset: 0 auto auto 0; width: 26px; height: 100vw; transform: rotate(-90deg) scaleX(-1); transform-origin: 0 0; }
+    .pl-side + .pl-side { display: none; }
 }
